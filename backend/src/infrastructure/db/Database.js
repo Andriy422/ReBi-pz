@@ -13,6 +13,25 @@ class Database {
   async ping() {
     await this.pool.query('SELECT 1');
   }
+
+    async transaction(fn) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await fn(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async close() {
+    await this.pool.end();
+  }
 }
 
 module.exports = { Database };

@@ -25,4 +25,9 @@ const app = createApp({
 });
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Backend running on port ${PORT}`));
+//app.listen(PORT, () => console.log(`Backend running on port ${PORT}`));
+const server = app.listen(PORT, () => console.log(`Backend running on port ${PORT}`));
+
+const shutdown = () => server.close(async () => { await database.close(); process.exit(0); });
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
