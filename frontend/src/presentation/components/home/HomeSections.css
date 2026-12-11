@@ -1,0 +1,56 @@
+.hs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+}
+.hs-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.hs-card h3 {
+  font-size: 17px;
+  font-weight: 700;
+}
+.hs-card p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.hs-card small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.hs-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  color: var(--white);
+  background: var(--primary);
+  border-radius: var(--radius-md);
+}
+.hs-rating {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.hs-rating strong {
+  font-size: 44px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.hs-rating small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.hs-stars {
+  font-size: 16px;
+  color: var(--primary);
+}

@@ -1,28 +1,54 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import Header from '../components/Header'
 import Button from '../components/Button'
+import ActiveBookings from '../components/account/ActiveBookings'
+import BookingHistory from '../components/account/BookingHistory'
+import PaymentCards from '../components/account/PaymentCards'
+import Promotions from '../components/account/Promotions'
+import ProfileSection from '../components/account/ProfileSection'
+import SettingsSection from '../components/account/SettingsSection'
 import { useAuth } from '../hooks/useAuth'
 import { useMyBookings } from '../hooks/useBookings'
-import { formatDateTime } from '../utils/datetime'
 import './AccountPage.css'
 
-const menu = [
-  'Мій профіль',
-  'Активні бронювання',
-  'Історія замовлень',
-  'Платіжні картки',
-  'Акції та знижки',
-  'Налаштування',
+const sections = [
+  { key: 'profile', label: 'Мій профіль', title: 'Мій профіль' },
+  { key: 'active', label: 'Активні бронювання', title: 'Активні бронювання' },
+  { key: 'history', label: 'Історія замовлень', title: 'Історія замовлень' },
+  { key: 'cards', label: 'Платіжні картки', title: 'Платіжні картки' },
+  { key: 'promos', label: 'Акції та знижки', title: 'Акції та знижки' },
+  { key: 'settings', label: 'Налаштування', title: 'Налаштування' },
 ]
 
 export default function AccountPage() {
   const { user, signOut } = useAuth()
-  const { bookings, loading } = useMyBookings()
+  const { bookings, loading, reload } = useMyBookings()
+  const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
+
+  const requested = params.get('tab')
+  const current = sections.find((s) => s.key === requested) ?? sections[1]
 
   const handleSignOut = async () => {
     await signOut()
     navigate('/', { replace: true })
+  }
+
+  const renderSection = () => {
+    switch (current.key) {
+      case 'profile':
+        return <ProfileSection />
+      case 'history':
+        return loading ? <p>Завантаження…</p> : <BookingHistory bookings={bookings} />
+      case 'cards':
+        return <PaymentCards />
+      case 'promos':
+        return <Promotions />
+      case 'settings':
+        return <SettingsSection />
+      default:
+        return loading ? <p>Завантаження…</p> : <ActiveBookings bookings={bookings} onChanged={reload} />
+    }
   }
 
   return (
@@ -39,9 +65,14 @@ export default function AccountPage() {
           </div>
 
           <nav className="account__menu">
-            {menu.map((item, i) => (
-              <button key={item} type="button" className={i === 1 ? 'is-active' : ''}>
-                {item}
+            {sections.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                className={s.key === current.key ? 'is-active' : ''}
+                onClick={() => setParams({ tab: s.key })}
+              >
+                {s.label}
               </button>
             ))}
           </nav>
@@ -52,38 +83,9 @@ export default function AccountPage() {
         </aside>
 
         <section className="account__main">
-          <h1>Активні бронювання</h1>
-
-          {loading && <p>Завантаження…</p>}
-
-          {!loading && bookings.length === 0 && (
-            <div className="account__empty">
-              <h2>У вас поки немає бронювань</h2>
-              <p>Оберіть транспорт у каталозі й забронюйте його.</p>
-              <Button to="/catalog">До каталогу</Button>
-            </div>
-          )}
-
-          {bookings.map((b) => (
-            <article key={b.id} className="booking">
-              <div className="booking__photo">фото</div>
-              <div className="booking__info">
-                <h2>{b.modelName}</h2>
-                <p>{b.location}</p>
-                <p>
-                  {formatDateTime(b.start)} — {formatDateTime(b.end)}
-                </p>
-                <strong>{b.quote.total} грн · Підтверджено</strong>
-              </div>
-              <div className="booking__actions">
-                <Link className="btn btn--primary" to={`/booking/${b.id}`}>
-                  Деталі
-                </Link>
-              </div>
-            </article>
-          ))}
-
-          <p className="account__demo">Демо-дані: бронювання зберігаються лише у вашому браузері</p>
+          <h1>{current.title}</h1>
+          {renderSection()}
+          <p className="account__demo">Демо-дані: бронювання й налаштування зберігаються лише у вашому браузері</p>
         </section>
       </div>
     </>

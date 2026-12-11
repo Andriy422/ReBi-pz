@@ -9,3 +9,4 @@ function pick(n, one, few, many) {
 
 export const pluralModels = (n) => pick(n, 'модель', 'моделі', 'моделей')
 export const pluralDays = (n) => pick(n, 'доба', 'доби', 'діб')
+export const pluralWeeks = (n) => pick(n, 'тиждень', 'тижні', 'тижнів')

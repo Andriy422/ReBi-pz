@@ -45,6 +45,10 @@ export default function BookingSuccessPage() {
                 <dd>{booking.location}</dd>
               </div>
               <div>
+                <dt>Точка повернення</dt>
+                <dd>{booking.returnLocation ?? booking.location}</dd>
+              </div>
+              <div>
                 <dt>Разом (з заставою)</dt>
                 <dd>{booking.quote.total} грн</dd>
               </div>

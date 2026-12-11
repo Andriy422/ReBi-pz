@@ -1,6 +1,5 @@
 .ccard {
   display: flex;
-  align-items: center;
   gap: 20px;
   padding: 16px;
   background: var(--white);
@@ -12,8 +11,6 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 200px;
-  height: 130px;
   font-size: 13px;
   font-weight: 600;
   color: var(--primary);
@@ -61,7 +58,6 @@
 .ccard__buy {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
   gap: 8px;
 }
 .ccard__buy strong {
@@ -73,15 +69,42 @@
   color: var(--error);
 }
 
+/* вигляд «список» */
+.ccard--list {
+  align-items: center;
+}
+.ccard--list .ccard__photo {
+  width: 200px;
+  height: 130px;
+}
+.ccard--list .ccard__buy {
+  align-items: flex-end;
+}
+
+/* вигляд «сітка» */
+.ccard--grid {
+  flex-direction: column;
+}
+.ccard--grid .ccard__photo {
+  width: 100%;
+  height: 170px;
+}
+.ccard--grid .ccard__buy {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
 @media (max-width: 700px) {
-  .ccard {
+  .ccard--list {
     flex-direction: column;
     align-items: stretch;
   }
-  .ccard__photo {
+  .ccard--list .ccard__photo {
     width: 100%;
   }
-  .ccard__buy {
+  .ccard--list .ccard__buy {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;

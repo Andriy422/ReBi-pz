@@ -33,3 +33,38 @@
   font-size: 14px;
   color: var(--muted);
 }
+
+.faq-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 22px 26px;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.faq-toggle.is-open {
+  border-color: var(--primary);
+}
+.faq-toggle strong {
+  display: block;
+  font-size: 24px;
+  font-weight: 700;
+}
+.faq-toggle small {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.faq-toggle__icon {
+  flex-shrink: 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--primary);
+}

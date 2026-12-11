@@ -75,3 +75,25 @@
 .bform .btn {
   width: 100%;
 }
+
+.bform__modes {
+  display: flex;
+  gap: 8px;
+}
+.bform__modes button {
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  background: var(--white);
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+.bform__modes button.is-active {
+  color: var(--white);
+  background: var(--primary);
+}
+.bform__field--static strong {
+  font-size: 14px;
+}

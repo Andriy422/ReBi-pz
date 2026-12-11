@@ -3,17 +3,23 @@
 import { vehicleTypeLabel } from '../entities/vehicle'
 import { batteryLabels, optionLabels, rangeLabels } from '../entities/catalogModel'
 
+export const SPEED_RANGE = { min: 10, max: 60, step: 5 } // км/год
+export const POWER_RANGE = { min: 0, max: 3000, step: 50 } // Вт
+export const PRICE_RANGE = { min: 0, max: 1000, step: 10 } // грн/доба
+export const LOAD_RANGE = { min: 0, max: 200, step: 10 } // кг
+
 export const defaultFilters = Object.freeze({
   query: '',
   types: [],
   brands: [],
   ranges: [], // 'short' | 'mid' | 'long'
-  minSpeed: 0, // км/год
+  speed: [SPEED_RANGE.min, SPEED_RANGE.max],
+  power: [POWER_RANGE.min, POWER_RANGE.max],
+  price: [PRICE_RANGE.min, PRICE_RANGE.max],
+  minLoad: 0,
   batteries: [], // 'removable' | 'fixed'
   options: [], // 'rack' | 'childSeat' | 'secondBattery' | 'helmet' | 'lock'
   driverAge: null, // 14 | 16 | 18
-  priceMin: '',
-  priceMax: '',
   onlyAvailable: false,
 })
 
@@ -30,24 +36,25 @@ export function getRangeBucket(rangeKm) {
   return 'long'
 }
 
-const toNumber = (v) => (v === '' || v === null || v === undefined ? null : Number(v))
+// діапазон «не обмежений», якщо повзунки на краях
+const isFull = (value, range) => value[0] <= range.min && value[1] >= range.max
+const inRange = (n, value) => n >= value[0] && n <= value[1]
 
 export function applyFilters(models, f) {
   const q = f.query.trim().toLowerCase()
-  const min = toNumber(f.priceMin)
-  const max = toNumber(f.priceMax)
 
   return models.filter((m) => {
     if (q && !`${m.brand} ${m.name}`.toLowerCase().includes(q)) return false
     if (f.types.length && !f.types.includes(m.type)) return false
     if (f.brands.length && !f.brands.includes(m.brand)) return false
     if (f.ranges.length && !f.ranges.includes(getRangeBucket(m.rangeKm))) return false
-    if (m.maxSpeedKmh < f.minSpeed) return false
+    if (!isFull(f.speed, SPEED_RANGE) && !inRange(m.maxSpeedKmh, f.speed)) return false
+    if (!isFull(f.power, POWER_RANGE) && !inRange(m.powerW, f.power)) return false
+    if (!isFull(f.price, PRICE_RANGE) && !inRange(m.pricePerDay, f.price)) return false
+    if (f.minLoad > 0 && (m.maxLoadKg ?? 0) < f.minLoad) return false
     if (f.batteries.length && !f.batteries.includes(m.batteryType)) return false
     if (f.options.length && !f.options.every((o) => m.options.includes(o))) return false
     if (f.driverAge !== null && m.minAge > f.driverAge) return false
-    if (min !== null && m.pricePerDay < min) return false
-    if (max !== null && m.pricePerDay > max) return false
     if (f.onlyAvailable && !m.available) return false
     return true
   })
@@ -74,13 +81,13 @@ export function activeFilterChips(f) {
   f.types.forEach((t) => chips.push({ id: `type:${t}`, label: vehicleTypeLabel[t] }))
   f.brands.forEach((b) => chips.push({ id: `brand:${b}`, label: b }))
   f.ranges.forEach((r) => chips.push({ id: `range:${r}`, label: rangeLabels[r] }))
-  if (f.minSpeed > 0) chips.push({ id: 'speed', label: `від ${f.minSpeed} км/год` })
+  if (!isFull(f.speed, SPEED_RANGE)) chips.push({ id: 'speed', label: `${f.speed[0]}–${f.speed[1]} км/год` })
+  if (!isFull(f.power, POWER_RANGE)) chips.push({ id: 'power', label: `${f.power[0]}–${f.power[1]} Вт` })
+  if (f.minLoad > 0) chips.push({ id: 'load', label: `навантаження від ${f.minLoad} кг` })
   f.batteries.forEach((b) => chips.push({ id: `battery:${b}`, label: batteryLabels[b] }))
   f.options.forEach((o) => chips.push({ id: `option:${o}`, label: optionLabels[o] }))
   if (f.driverAge !== null) chips.push({ id: 'age', label: `вік від ${f.driverAge}` })
-  if (toNumber(f.priceMin) !== null || toNumber(f.priceMax) !== null) {
-    chips.push({ id: 'price', label: `${f.priceMin || 0}–${f.priceMax || '∞'} грн` })
-  }
+  if (!isFull(f.price, PRICE_RANGE)) chips.push({ id: 'price', label: `${f.price[0]}–${f.price[1]} грн` })
   if (f.onlyAvailable) chips.push({ id: 'available', label: 'Лише вільні' })
   return chips
 }
@@ -97,7 +104,11 @@ export function removeFilterChip(f, id) {
     case 'range':
       return { ...f, ranges: f.ranges.filter((v) => v !== value) }
     case 'speed':
-      return { ...f, minSpeed: 0 }
+      return { ...f, speed: defaultFilters.speed }
+    case 'power':
+      return { ...f, power: defaultFilters.power }
+    case 'load':
+      return { ...f, minLoad: 0 }
     case 'battery':
       return { ...f, batteries: f.batteries.filter((v) => v !== value) }
     case 'option':
@@ -105,7 +116,7 @@ export function removeFilterChip(f, id) {
     case 'age':
       return { ...f, driverAge: null }
     case 'price':
-      return { ...f, priceMin: '', priceMax: '' }
+      return { ...f, price: defaultFilters.price }
     case 'available':
       return { ...f, onlyAvailable: false }
     default:

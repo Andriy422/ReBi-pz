@@ -4,11 +4,12 @@ import { vehicleTypeLabel } from '../../../domain/entities/vehicle'
 import { batteryLabels, optionLabels } from '../../../domain/entities/catalogModel'
 import './CatalogCard.css'
 
-export default function CatalogCard({ model }) {
+// view: 'grid' (сітка) | 'list' (список)
+export default function CatalogCard({ model, view = 'grid' }) {
   const tags = [batteryLabels[model.batteryType], ...model.options.map((o) => optionLabels[o])]
 
   return (
-    <article className="ccard">
+    <article className={`ccard ccard--${view}`}>
       <Link to={`/catalog/${model.id}`} className="ccard__photo">
         фото
       </Link>

@@ -1,9 +1,31 @@
+import { Link } from 'react-router-dom'
 import './Footer.css'
 
 const columns = [
-  ['Навігація', ['Каталог', 'Тарифи', 'Карта', 'Про нас']],
-  ['Підтримка', ['Група обслуговування', 'FAQ', 'Повернення']],
-  ['Документи', ['Договір оферти', 'Політика конфіденційності', 'Правила користування']],
+  [
+    'Навігація',
+    [
+      ['Каталог', '/catalog'],
+      ['Карта', '/#map'],
+      ['Про нас', '/#about'],
+    ],
+  ],
+  [
+    'Підтримка',
+    [
+      ['Умови оренди', '/rental-terms'],
+      ['Питання та відповіді', '/#faq'],
+      ['Блог', '/blog'],
+    ],
+  ],
+  [
+    'Документи',
+    [
+      ['Договір оферти', '/legal/offer'],
+      ['Політика конфіденційності', '/legal/privacy'],
+      ['Правила користування', '/legal/rules'],
+    ],
+  ],
 ]
 
 export default function Footer() {
@@ -21,9 +43,9 @@ export default function Footer() {
           <div key={title} className="footer__col">
             <h4>{title}</h4>
             <ul>
-              {links.map((l) => (
-                <li key={l}>
-                  <a href="#">{l}</a>
+              {links.map(([label, to]) => (
+                <li key={label}>
+                  <Link to={to}>{label}</Link>
                 </li>
               ))}
             </ul>

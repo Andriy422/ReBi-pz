@@ -17,6 +17,11 @@
   font-size: 20px;
   font-weight: 700;
 }
+.filters__head-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
 .filters__reset,
 .filters__more {
   padding: 0;
@@ -24,6 +29,15 @@
   font-weight: 600;
   text-align: left;
   color: var(--primary);
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+.filters__close {
+  display: none;
+  padding: 4px;
+  font-size: 18px;
+  color: var(--muted);
   cursor: pointer;
   background: none;
   border: 0;
@@ -66,10 +80,6 @@
 .finput:focus {
   border-color: var(--primary);
 }
-.fprice {
-  display: flex;
-  gap: 8px;
-}
 .fchips {
   display: flex;
   flex-wrap: wrap;
@@ -90,7 +100,7 @@
   background: var(--primary);
   border-color: var(--primary);
 }
-.fgroup input[type='range'] {
+.frange {
   width: 100%;
   accent-color: var(--primary);
 }
@@ -109,11 +119,35 @@
   width: 100%;
 }
 
+/* шторка на телефоні */
+.filters-overlay {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .filters {
-    display: none;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 100;
+    width: min(340px, 90vw);
+    overflow-y: auto;
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+    transform: translateX(-105%);
+    transition: transform 0.25s ease;
   }
   .filters.is-open {
-    display: flex;
+    transform: none;
+  }
+  .filters__close {
+    display: block;
+  }
+  .filters-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    display: block;
+    background: rgba(26, 20, 15, 0.5);
   }
 }

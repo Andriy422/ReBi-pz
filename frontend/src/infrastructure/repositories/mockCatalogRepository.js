@@ -20,7 +20,10 @@ const data = [
   { id: 12, name: 'Cyber CM-1', brand: 'Cyber', type: 'moped', rangeKm: 90, maxSpeedKmh: 50, powerW: 2000, batteryWh: 2160, maxLoadKg: 150, weightKg: 62, batteryType: 'removable', options: ['secondBattery', 'rack'], minAge: 16, pricePerDay: 380, popularity: 35 },
 ]
 
-const models = data.map(createCatalogModel)
+// погодинний тариф (орієнтовно 1/5 добового, крок 5 грн)
+const models = data.map((d) =>
+  createCatalogModel({ ...d, pricePerHour: d.pricePerHour ?? Math.max(5, Math.round(d.pricePerDay / 5 / 5) * 5) }),
+)
 
 export function makeMockCatalogRepository() {
   return {

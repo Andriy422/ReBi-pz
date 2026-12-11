@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { container } from '../../di/container'
 
 export function useBooking(id) {
@@ -25,6 +25,7 @@ export function useBooking(id) {
 
 export function useMyBookings() {
   const [state, setState] = useState({ bookings: [], loading: true, error: null })
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -39,7 +40,8 @@ export function useMyBookings() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [version])
 
-  return state
+  const reload = useCallback(() => setVersion((v) => v + 1), [])
+  return { ...state, reload }
 }

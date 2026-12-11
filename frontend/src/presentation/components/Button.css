@@ -41,3 +41,11 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.btn--danger {
+  background: var(--error);
+  color: var(--white);
+}
+.btn--danger:hover {
+  background: #bf2b2b;
+}

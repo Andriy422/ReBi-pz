@@ -1,0 +1,26 @@
+.cookie {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  z-index: 90;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 20px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 30px rgba(26, 20, 15, 0.15);
+}
+.cookie p {
+  font-size: 13px;
+}
+.cookie__actions {
+  display: flex;
+  gap: 8px;
+}

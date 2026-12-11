@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import PageLayout from '../components/PageLayout'
 import FilterSidebar from '../components/catalog/FilterSidebar'
@@ -21,16 +21,14 @@ function initialFilters(params) {
   }
 }
 
-function Skeleton() {
+function Skeleton({ view }) {
   return (
-    <div className="skeletons" aria-hidden="true">
+    <div className={`catalog__list catalog__list--${view}`} aria-hidden="true">
       {[1, 2, 3].map((i) => (
-        <div key={i} className="skeleton-row">
+        <div key={i} className="skeleton-card">
           <div className="skeleton skeleton--photo" />
-          <div className="skeleton-col">
-            <div className="skeleton skeleton--line" />
-            <div className="skeleton skeleton--line short" />
-          </div>
+          <div className="skeleton skeleton--line" />
+          <div className="skeleton skeleton--line short" />
         </div>
       ))}
     </div>
@@ -42,6 +40,7 @@ export default function CatalogPage() {
   const { models, loading, error } = useCatalog()
   const [filters, setFilters] = useState(() => initialFilters(params))
   const [sort, setSort] = useState('popular')
+  const [view, setView] = useState('grid')
   const [panelOpen, setPanelOpen] = useState(false)
 
   const results = useMemo(() => searchCatalog(models, { filters, sort }), [models, filters, sort])
@@ -50,6 +49,16 @@ export default function CatalogPage() {
   const chips = activeFilterChips(filters)
 
   const reset = () => setFilters(defaultFilters)
+
+  // Escape закриває шторку фільтрів
+  useEffect(() => {
+    if (!panelOpen) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape') setPanelOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [panelOpen])
 
   return (
     <PageLayout>
@@ -80,6 +89,8 @@ export default function CatalogPage() {
         </header>
 
         <div className="catalog__body">
+          {panelOpen && <div className="filters-overlay" onClick={() => setPanelOpen(false)} />}
+
           <FilterSidebar
             filters={filters}
             onChange={setFilters}
@@ -87,29 +98,41 @@ export default function CatalogPage() {
             total={results.length}
             onReset={reset}
             onApply={() => setPanelOpen(false)}
+            onClose={() => setPanelOpen(false)}
             open={panelOpen}
           />
 
           <section className="catalog__results">
             <div className="catalog__bar">
-              <button type="button" className="catalog__toggle" onClick={() => setPanelOpen(!panelOpen)}>
-                {panelOpen ? 'Сховати фільтри' : 'Фільтри'}
+              <button type="button" className="catalog__toggle" onClick={() => setPanelOpen(true)}>
+                Фільтри{chips.length > 0 ? ` (${chips.length})` : ''}
               </button>
 
               <strong>
                 {loading ? 'Завантаження…' : `Знайдено ${results.length} ${pluralModels(results.length)}`}
               </strong>
 
-              <label className="catalog__sort">
-                <span>Сортування:</span>
-                <select value={sort} onChange={(e) => setSort(e.target.value)}>
-                  {sortOptions.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="catalog__controls">
+                <div className="catalog__view" role="group" aria-label="Вигляд">
+                  <button type="button" className={view === 'grid' ? 'is-active' : ''} onClick={() => setView('grid')}>
+                    Сітка
+                  </button>
+                  <button type="button" className={view === 'list' ? 'is-active' : ''} onClick={() => setView('list')}>
+                    Список
+                  </button>
+                </div>
+
+                <label className="catalog__sort">
+                  <span>Сортування:</span>
+                  <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                    {sortOptions.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             </div>
 
             {chips.length > 0 && (
@@ -125,7 +148,7 @@ export default function CatalogPage() {
               </div>
             )}
 
-            {loading && <Skeleton />}
+            {loading && <Skeleton view={view} />}
             {error && <p className="catalog__note catalog__note--error">Не вдалося завантажити каталог</p>}
 
             {!loading && !error && results.length === 0 && (
@@ -138,9 +161,9 @@ export default function CatalogPage() {
               </div>
             )}
 
-            <div className="catalog__list">
+            <div className={`catalog__list catalog__list--${view}`}>
               {results.map((m) => (
-                <CatalogCard key={m.id} model={m} />
+                <CatalogCard key={m.id} model={m} view={view} />
               ))}
             </div>
           </section>

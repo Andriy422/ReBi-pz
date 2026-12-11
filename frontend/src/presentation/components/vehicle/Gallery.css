@@ -32,3 +32,23 @@
 .gallery__thumbs button.is-active {
   border-color: var(--primary);
 }
+
+.gallery__tabs {
+  display: flex;
+  gap: 8px;
+}
+.gallery__tabs button {
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.gallery__tabs button.is-active {
+  color: var(--white);
+  background: var(--primary);
+  border-color: var(--primary);
+}

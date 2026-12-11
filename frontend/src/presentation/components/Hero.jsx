@@ -3,12 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import Button from './Button'
 import './Hero.css'
 
-const benefits = [
-  ['Нові акумулятори', 'надійна техніка'],
-  ['Підтримка 24/7', 'завжди на зв’язку'],
-  ['Ціни нижчі', 'ніж у конкурентів'],
-]
-
 export default function Hero() {
   const navigate = useNavigate()
   const [type, setType] = useState('bike')
@@ -51,18 +45,6 @@ export default function Hero() {
         </label>
         <Button type="submit">Знайти</Button>
       </form>
-
-      <ul className="hero__benefits">
-        {benefits.map(([title, sub]) => (
-          <li key={title}>
-            <span className="hero__dot" />
-            <div>
-              <strong>{title}</strong>
-              <small>{sub}</small>
-            </div>
-          </li>
-        ))}
-      </ul>
     </section>
   )
 }

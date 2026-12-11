@@ -35,6 +35,7 @@ export function createCatalogModel({
   options = [],
   minAge,
   pricePerDay,
+  pricePerHour,
   popularity = 0,
   available = true,
 }) {
@@ -53,6 +54,7 @@ export function createCatalogModel({
     options: Object.freeze([...options]),
     minAge,
     pricePerDay,
+    pricePerHour,
     popularity,
     available,
   })

@@ -1,5 +1,5 @@
 .dark-hero {
-  min-height: 720px;
+  min-height: 560px;
   color: var(--white);
   background:
     radial-gradient(600px 600px at 85% 30%, rgba(255, 107, 26, 0.35), transparent 70%),
@@ -68,33 +68,6 @@
   padding: 22px 48px;
 }
 
-.hero__benefits {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 56px;
-  margin: 48px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.hero__benefits li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.hero__benefits strong {
-  display: block;
-  font-size: 14px;
-}
-.hero__benefits small {
-  font-size: 12px;
-  color: #b3aaa3;
-}
-.hero__dot {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--primary);
-}
 
 @media (max-width: 768px) {
   .hero__title {
@@ -107,7 +80,4 @@
   .search .btn {
     padding: 14px 20px;
   }
-  .hero__benefits {
-    gap: 24px;
   }
-}

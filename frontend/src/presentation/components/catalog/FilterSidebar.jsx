@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { vehicleTypeLabel } from '../../../domain/entities/vehicle'
 import { batteryLabels, optionLabels, rangeLabels } from '../../../domain/entities/catalogModel'
+import { LOAD_RANGE, POWER_RANGE, PRICE_RANGE, SPEED_RANGE } from '../../../domain/catalog/filters'
 import { pluralModels } from '../../utils/plural'
 import Button from '../Button'
+import DualRangeSlider from './DualRangeSlider'
 import './FilterSidebar.css'
 
 const toggle = (list, value) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
@@ -25,7 +27,8 @@ function Check({ label, checked, onChange }) {
   )
 }
 
-export default function FilterSidebar({ filters, onChange, brands, total, onReset, onApply, open }) {
+// На десктопі — бічна панель, на телефоні — шторка (drawer) ліворуч
+export default function FilterSidebar({ filters, onChange, brands, total, onReset, onApply, onClose, open }) {
   const [brandQuery, setBrandQuery] = useState('')
   const [showAllBrands, setShowAllBrands] = useState(false)
   const set = (patch) => onChange({ ...filters, ...patch })
@@ -34,12 +37,17 @@ export default function FilterSidebar({ filters, onChange, brands, total, onRese
   const shownBrands = showAllBrands || brandQuery ? visibleBrands : visibleBrands.slice(0, 5)
 
   return (
-    <aside className={`filters ${open ? 'is-open' : ''}`}>
+    <aside className={`filters ${open ? 'is-open' : ''}`} aria-label="Фільтри">
       <div className="filters__head">
         <h2>Фільтри</h2>
-        <button type="button" className="filters__reset" onClick={onReset}>
-          Скинути все
-        </button>
+        <div className="filters__head-actions">
+          <button type="button" className="filters__reset" onClick={onReset}>
+            Скинути все
+          </button>
+          <button type="button" className="filters__close" onClick={onClose} aria-label="Закрити фільтри">
+            ✕
+          </button>
+        </div>
       </div>
 
       <Group title="Тип транспорту">
@@ -61,7 +69,7 @@ export default function FilterSidebar({ filters, onChange, brands, total, onRese
           onChange={(e) => setBrandQuery(e.target.value)}
         />
         {shownBrands.map((b) => (
-          <Check key={b} label={b} checked={filters.brands.includes(b)} onChange={() => set({ brands: toggle(filters.brands, b)})} />
+          <Check key={b} label={b} checked={filters.brands.includes(b)} onChange={() => set({ brands: toggle(filters.brands, b) })} />
         ))}
         {!brandQuery && visibleBrands.length > 5 && (
           <button type="button" className="filters__more" onClick={() => setShowAllBrands(!showAllBrands)}>
@@ -86,17 +94,25 @@ export default function FilterSidebar({ filters, onChange, brands, total, onRese
       </Group>
 
       <Group title="Максимальна швидкість">
+        <DualRangeSlider {...SPEED_RANGE} value={filters.speed} onChange={(speed) => set({ speed })} unit="км/год" />
+      </Group>
+
+      <Group title="Потужність мотора">
+        <DualRangeSlider {...POWER_RANGE} value={filters.power} onChange={(power) => set({ power })} unit="Вт" />
+      </Group>
+
+      <Group title="Максимальне навантаження">
         <input
+          className="frange"
           type="range"
-          min="0"
-          max="50"
-          step="5"
-          value={filters.minSpeed}
-          onChange={(e) => set({ minSpeed: Number(e.target.value) })}
+          min={LOAD_RANGE.min}
+          max={LOAD_RANGE.max}
+          step={LOAD_RANGE.step}
+          value={filters.minLoad}
+          onChange={(e) => set({ minLoad: Number(e.target.value) })}
+          aria-label="Мінімальне навантаження"
         />
-        <small className="filters__hint">
-          {filters.minSpeed === 0 ? 'будь-яка' : `від ${filters.minSpeed} км/год`}
-        </small>
+        <small className="filters__hint">{filters.minLoad === 0 ? 'будь-яке' : `від ${filters.minLoad} кг`}</small>
       </Group>
 
       <Group title="Акумулятор">
@@ -136,25 +152,8 @@ export default function FilterSidebar({ filters, onChange, brands, total, onRese
         </div>
       </Group>
 
-      <Group title="Ціна за добу, грн">
-        <div className="fprice">
-          <input
-            className="finput"
-            type="number"
-            min="0"
-            placeholder="від"
-            value={filters.priceMin}
-            onChange={(e) => set({ priceMin: e.target.value })}
-          />
-          <input
-            className="finput"
-            type="number"
-            min="0"
-            placeholder="до"
-            value={filters.priceMax}
-            onChange={(e) => set({ priceMax: e.target.value })}
-          />
-        </div>
+      <Group title="Ціна за добу">
+        <DualRangeSlider {...PRICE_RANGE} value={filters.price} onChange={(price) => set({ price })} unit="грн" />
       </Group>
 
       <Group title="Доступність">

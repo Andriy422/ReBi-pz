@@ -2,8 +2,9 @@ import Header from '../components/Header'
 import Hero from '../components/Hero'
 import PopularModels from '../components/PopularModels'
 import WhyUs from '../components/WhyUs'
-import HowItWorks from '../components/HowItWorks'
-import TariffsAndMap from '../components/TariffsAndMap'
+import SafetySection from '../components/home/SafetySection'
+import ReviewsSection from '../components/home/ReviewsSection'
+import MapSection from '../components/home/MapSection'
 import Faq from '../components/Faq'
 import Footer from '../components/Footer'
 
@@ -16,8 +17,9 @@ export default function HomePage() {
       </div>
       <PopularModels />
       <WhyUs />
-      <HowItWorks />
-      <TariffsAndMap />
+      <SafetySection />
+      <ReviewsSection />
+      <MapSection />
       <Faq />
       <Footer />
     </div>
