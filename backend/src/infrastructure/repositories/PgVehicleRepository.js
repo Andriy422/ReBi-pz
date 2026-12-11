@@ -10,19 +10,18 @@ class PgVehicleRepository extends VehicleRepository {
 
   async findAvailable() {
     const { rows } = await this.database.query(
-      "SELECT id, type, battery_level, status, lat, lng FROM vehicles WHERE status = 'available' ORDER BY id"
-    );
-    return rows.map(
-      (r) =>
-        new Vehicle({
-          id: r.id,
-          type: r.type,
-          batteryLevel: r.battery_level,
-          status: r.status,
-          lat: r.lat === null ? null : Number(r.lat),
-          lng: r.lng === null ? null : Number(r.lng),
-        })
-    );
+  `SELECT v.id, v.type, v.status,
+          t.battery_level_pct                AS battery_level,
+          COALESCE(t.latitude,  s.latitude)  AS lat,
+          COALESCE(t.longitude, s.longitude) AS lng
+     FROM vehicles v
+     LEFT JOIN vehicle_telemetry t ON t.vehicle_id = v.id
+     LEFT JOIN rental_stations   s ON s.id = v.current_station_id
+    WHERE v.status = 'free'
+      AND v.moderation_status = 'approved'
+      AND NOT v.is_blocked
+    ORDER BY v.id`
+);
   }
 }
 
