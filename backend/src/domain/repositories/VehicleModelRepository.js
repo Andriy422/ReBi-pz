@@ -5,5 +5,4 @@ class VehicleModelRepository {
     throw new Error('Not implemented');
   }
 }
-
 module.exports = { VehicleModelRepository };

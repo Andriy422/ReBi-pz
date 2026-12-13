@@ -1,4 +1,4 @@
-// INTERFACES: перетворює HTTP-запит на виклик сценарію і формує відповідь.
+// INTERFACES: вільний транспорт для карти (формат не змінено для наявного фронтенду).
 class VehicleController {
   constructor({ listAvailableVehicles }) {
     this.listAvailableVehicles = listAvailableVehicles;
@@ -15,14 +15,7 @@ class VehicleController {
 }
 
 function toDto(v) {
-  return {
-    id: v.id,
-    type: v.type,
-    batteryLevel: v.batteryLevel,
-    status: v.status,
-    lat: v.lat,
-    lng: v.lng,
-  };
+  return { id: v.id, type: v.type, batteryLevel: v.batteryLevel, status: v.status, lat: v.lat, lng: v.lng };
 }
 
 module.exports = { VehicleController };

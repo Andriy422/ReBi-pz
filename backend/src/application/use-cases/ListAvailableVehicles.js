@@ -1,14 +1,11 @@
-// APPLICATION: сценарій «показати вільний транспорт».
-// Залежить лише від порту репозиторію, який йому передають ззовні.
+// APPLICATION: вільний транспорт для карти.
 class ListAvailableVehicles {
   constructor({ vehicleRepository }) {
     this.vehicleRepository = vehicleRepository;
   }
 
   async execute() {
-    const vehicles = await this.vehicleRepository.findAvailable();
-    return vehicles.filter((v) => v.isAvailable());
+    return this.vehicleRepository.findAvailable();
   }
 }
-
 module.exports = { ListAvailableVehicles };

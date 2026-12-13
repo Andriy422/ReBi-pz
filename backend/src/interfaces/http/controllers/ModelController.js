@@ -1,3 +1,6 @@
+// INTERFACES: популярні моделі.
+const { parse, schemas } = require('../schemas');
+
 class ModelController {
   constructor({ listPopularModels }) {
     this.listPopularModels = listPopularModels;
@@ -5,13 +8,12 @@ class ModelController {
 
   popular = async (req, res, next) => {
     try {
-      const limit = Math.min(Number(req.query.limit) || 3, 12);
+      const { limit } = parse(schemas.popularQuery, req.query);
       const models = await this.listPopularModels.execute({ limit });
-      res.json(models);
+      res.json(models.map((m) => ({ brand: m.brand, model: m.model, type: m.type, bookingsCount: m.bookingsCount, imageUrl: m.imageUrl })));
     } catch (err) {
       next(err);
     }
   };
 }
-
 module.exports = { ModelController };

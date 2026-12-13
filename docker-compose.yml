@@ -10,6 +10,8 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      # Тестові дані ЛИШЕ для розробки. На сервері цей рядок видаліть.
+      - ./backend/seed.sql:/docker-entrypoint-initdb.d/zz_seed.sql:ro
     ports:
       - "127.0.0.1:5432:5432"   # доступ лише з вашого комп'ютера; на сервері цей порт краще прибрати
     healthcheck:
@@ -25,7 +27,20 @@ services:
     restart: unless-stopped
     environment:
       PORT: 5000
+      NODE_ENV: ${NODE_ENV:-development}
       DATABASE_URL: postgres://${POSTGRES_USER:-rebi_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-rebi_db}
+      JWT_SECRET: ${JWT_SECRET:?Вкажіть JWT_SECRET у файлі .env (openssl rand -hex 32)}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      DEV_AUTH: ${DEV_AUTH:-false}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      IOT_API_KEY: ${IOT_API_KEY:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-ReBi <no-reply@rebi.local>}
+      LICENSE_POWER_THRESHOLD_W: ${LICENSE_POWER_THRESHOLD_W:-250}
+      BOOKING_CONFIRM_TTL_MIN: ${BOOKING_CONFIRM_TTL_MIN:-120}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
     ports:
       - "5001:5000"   # хост-порт 5001, як у вашого колеги
     depends_on:
@@ -44,3 +59,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:

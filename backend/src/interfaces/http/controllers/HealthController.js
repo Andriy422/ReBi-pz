@@ -1,16 +1,16 @@
+// INTERFACES: GET /api/health
 class HealthController {
   constructor({ checkHealth }) {
     this.checkHealth = checkHealth;
   }
 
-  check = async (req, res) => {
+  check = async (req, res, next) => {
     try {
-      res.json(await this.checkHealth.execute());
+      const result = await this.checkHealth.execute();
+      res.status(result.status === 'ok' ? 200 : 503).json(result);
     } catch (err) {
-      console.error(err);
-      res.status(500).json({ status: 'db_error' });
+      next(err);
     }
   };
 }
-
 module.exports = { HealthController };

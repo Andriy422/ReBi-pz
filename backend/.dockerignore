@@ -1,2 +1,8 @@
 node_modules
+npm-debug.log
 .env
+uploads
+tests
+*.sql
+.git
+.vscode
