@@ -1,6 +1,22 @@
-// INFRASTRUCTURE: популярні моделі = бренд+модель з найбільшою кількістю бронювань.
+// INFRASTRUCTURE: «популярні моделі» з реальної схеми (таблиці vehicle_models у БД немає).
+// Популярність = кількість активних і завершених бронювань транспорту.
 const { VehicleModelRepository } = require('../../domain/repositories/VehicleModelRepository');
 const { VehicleModel } = require('../../domain/entities/VehicleModel');
+
+const TYPE = { ebike: 'bike', emoped: 'moped' };
+
+function toModel(r) {
+  return new VehicleModel({
+    id: Number(r.id),
+    name: r.name,
+    type: TYPE[r.type] ?? r.type,
+    rangeKm: Number(r.range_km),
+    maxSpeedKmh: Number(r.max_speed_kmh),
+    powerW: Number(r.power_watts),
+    pricePerDay: Number(r.price_per_day),
+    isPopular: true,
+  });
+}
 
 class PgVehicleModelRepository extends VehicleModelRepository {
   constructor({ database }) {
@@ -10,32 +26,26 @@ class PgVehicleModelRepository extends VehicleModelRepository {
 
   async findPopular(limit) {
     const { rows } = await this.database.query(
-      `SELECT v.brand, v.model, v.type,
-              COUNT(b.id) AS bookings_count,
-              (SELECT p.url FROM vehicle_photos p
-                 JOIN vehicles v2 ON v2.id = p.vehicle_id
-                WHERE v2.brand = v.brand AND v2.model = v.model AND v2.type = v.type
-                  AND v2.moderation_status = 'approved' AND NOT v2.is_blocked
-                ORDER BY p.is_cover DESC, p.sort_order, p.id LIMIT 1) AS image_url
+      `SELECT v.id::int AS id,
+              COALESCE(v.title_ua, v.brand || ' ' || v.model) AS name,
+              v.type::text AS type,
+              o.range_km, o.max_speed_kmh, o.power_watts,
+              t.price_day AS price_per_day,
+              COUNT(b.id)::int AS bookings_count
          FROM vehicles v
-         LEFT JOIN bookings b ON b.vehicle_id = v.id AND b.status IN ('active', 'completed')
-        WHERE v.moderation_status = 'approved' AND NOT v.is_blocked AND v.status <> 'retired'
-        GROUP BY v.brand, v.model, v.type
-        ORDER BY bookings_count DESC, v.brand, v.model
+         JOIN vehicle_options o ON o.vehicle_id = v.id
+         JOIN vehicle_tariffs t ON t.vehicle_id = v.id AND t.price_day IS NOT NULL
+         LEFT JOIN bookings b   ON b.vehicle_id = v.id AND b.status IN ('active', 'completed')
+        WHERE v.moderation_status = 'approved'
+          AND NOT v.is_blocked
+          AND v.status <> 'retired'
+        GROUP BY v.id, o.vehicle_id, t.vehicle_id
+        ORDER BY bookings_count DESC, v.id
         LIMIT $1`,
       [limit]
     );
-    return rows.map(
-      (r) =>
-        new VehicleModel({
-          brand: r.brand,
-          model: r.model,
-          type: r.type,
-          bookingsCount: r.bookings_count,
-          imageUrl: r.image_url,
-        })
-    );
+    return rows.map(toModel);
   }
 }
 
-module.exports = { PgVehicleModelRepository };
+module.exports = { PgVehicleModelRepository, toModel };

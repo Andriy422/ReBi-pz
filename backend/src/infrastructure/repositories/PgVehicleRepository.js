@@ -2,16 +2,32 @@
 const { VehicleRepository } = require('../../domain/repositories/VehicleRepository');
 const { Vehicle } = require('../../domain/entities/Vehicle');
 
+// словник БД -> словник API/фронтенду
+const TYPE = { ebike: 'bike', emoped: 'moped' };
+const STATUS = { free: 'available' };
+
+const num = (v) => (v === null || v === undefined ? null : Number(v));
+
+function toVehicle(r) {
+  return new Vehicle({
+    id: Number(r.id),
+    type: TYPE[r.type] ?? r.type,
+    status: STATUS[r.status] ?? r.status,
+    batteryLevel: r.battery_level, // SMALLINT приходить числом; null, якщо немає телеметрії
+    lat: num(r.lat),
+    lng: num(r.lng),
+  });
+}
+
 class PgVehicleRepository extends VehicleRepository {
   constructor({ database }) {
     super();
     this.database = database;
   }
 
-  // Вільний транспорт для маркерів на карті: схвалений, не заблокований, зараз не в активній оренді
   async findAvailable() {
     const { rows } = await this.database.query(
-      `SELECT v.id, v.type, v.status,
+      `SELECT v.id::int AS id, v.type::text AS type, v.status::text AS status,
               t.battery_level_pct                AS battery_level,
               COALESCE(t.latitude,  s.latitude)  AS lat,
               COALESCE(t.longitude, s.longitude) AS lng
@@ -21,24 +37,10 @@ class PgVehicleRepository extends VehicleRepository {
         WHERE v.status = 'free'
           AND v.moderation_status = 'approved'
           AND NOT v.is_blocked
-          AND NOT EXISTS (
-                SELECT 1 FROM bookings b
-                 WHERE b.vehicle_id = v.id AND b.status = 'active'
-                   AND now() <@ tstzrange(b.start_at, b.end_at))
         ORDER BY v.id`
     );
-    return rows.map(
-      (r) =>
-        new Vehicle({
-          id: r.id,
-          type: r.type,
-          batteryLevel: r.battery_level,
-          status: r.status,
-          lat: r.lat === null ? null : Number(r.lat),
-          lng: r.lng === null ? null : Number(r.lng),
-        })
-    );
+    return rows.map(toVehicle); // раніше результат запиту не повертався
   }
 }
 
-module.exports = { PgVehicleRepository };
+module.exports = { PgVehicleRepository, toVehicle };

@@ -1,8 +1,29 @@
-// INFRASTRUCTURE: низькорівневий HTTP-клієнт.
-export async function getJson(path) {
-  const response = await fetch(path)
-  if (!response.ok) {
-    throw new Error(`Помилка запиту: ${response.status}`)
+// INFRASTRUCTURE: низькорівневий HTTP-клієнт до бекенда (/api/...).
+export class HttpError extends Error {
+  constructor(status, message) {
+    super(message)
+    this.name = 'HttpError'
+    this.status = status
   }
-  return response.json()
 }
+
+async function request(path, options = {}) {
+  const response = await fetch(path, {
+    credentials: 'include', // cookie сесії (вхід через Google)
+    headers: {
+      Accept: 'application/json',
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...options,
+  })
+  if (!response.ok) {
+    throw new HttpError(response.status, `Помилка запиту: ${response.status}`)
+  }
+  if (response.status === 204) return null
+  return response.json() // якщо прийшов не JSON (наприклад, HTML), буде виняток -> спрацює fallback
+}
+
+export const getJson = (path) => request(path)
+
+export const postJson = (path, body) =>
+  request(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })

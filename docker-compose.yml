@@ -10,7 +10,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-      # Тестові дані ЛИШЕ для розробки. На сервері цей рядок видаліть.
+      
       - ./backend/seed.sql:/docker-entrypoint-initdb.d/zz_seed.sql:ro
     ports:
       - "127.0.0.1:5432:5432"   # доступ лише з вашого комп'ютера; на сервері цей порт краще прибрати

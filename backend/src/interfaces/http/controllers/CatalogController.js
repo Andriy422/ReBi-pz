@@ -1,58 +1,26 @@
-// INTERFACES: публічний каталог, картка транспорту, довідники, розрахунок вартості.
-const { parse, schemas } = require('../schemas');
-const { catalogItemDto, vehicleCardDto } = require('../presenters');
-
 class CatalogController {
-  constructor({ searchCatalog, getVehicleCard, listStations, listAccessories, quoteBooking }) {
-    Object.assign(this, { searchCatalog, getVehicleCard, listStations, listAccessories, quoteBooking });
+  constructor({ listCatalog, getCatalogItem }) {
+    this.listCatalog = listCatalog;
+    this.getCatalogItem = getCatalogItem;
   }
 
-  search = async (req, res, next) => {
+  list = async (req, res, next) => {
     try {
-      const q = parse(schemas.catalogQuery, req.query);
-      const result = await this.searchCatalog.execute({ ...q, rangeBucket: q.range });
-      res.json({ ...result, items: result.items.map((i) => catalogItemDto(i, q.lang)) });
+      res.json(await this.listCatalog.execute());
     } catch (err) {
       next(err);
     }
   };
 
-  card = async (req, res, next) => {
+  get = async (req, res, next) => {
     try {
-      const { id } = parse(schemas.idParams, req.params);
-      const { lang } = parse(schemas.langQuery, req.query);
-      res.json(vehicleCardDto(await this.getVehicleCard.execute({ id }), lang));
+      const item = await this.getCatalogItem.execute(req.params.id);
+      if (!item) return res.status(404).json({ error: 'Транспорт не знайдено' });
+      return res.json(item);
     } catch (err) {
-      next(err);
-    }
-  };
-
-  stations = async (req, res, next) => {
-    try {
-      res.json(await this.listStations.execute(parse(schemas.stationsQuery, req.query)));
-    } catch (err) {
-      next(err);
-    }
-  };
-
-  accessories = async (req, res, next) => {
-    try {
-      res.json(await this.listAccessories.execute());
-    } catch (err) {
-      next(err);
-    }
-  };
-
-  quote = async (req, res, next) => {
-    try {
-      const { accessoryItems, ...quote } = await this.quoteBooking.execute({
-        user: req.user || null,
-        input: parse(schemas.quote, req.body),
-      });
-      res.json({ ...quote, accessories: accessoryItems });
-    } catch (err) {
-      next(err);
+      return next(err);
     }
   };
 }
+
 module.exports = { CatalogController };
