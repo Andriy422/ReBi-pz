@@ -4,7 +4,7 @@ export function makeGetCurrentUser({ authRepository }) {
 }
 
 export function makeSignInWithGoogle({ authRepository }) {
-  return () => authRepository.signInWithGoogle()
+  return (idToken) => authRepository.signInWithGoogle(idToken)
 }
 
 export function makeSignOut({ authRepository }) {

@@ -14,6 +14,16 @@ function toCatalogItem(r) {
   return {
     id: Number(r.id),
     name: r.name,
+    description: r.description_ua,
+    ownerId: r.owner_id,
+    stationId: r.current_station_id,
+    station: r.station,
+    owner: r.owner,
+    inRental: r.in_rental,
+    requiresLicense: r.requires_license,
+    photos: r.photos,
+    frames: r.frames,
+    busy: r.busy,
     brand: r.brand,
     type: TYPE[r.type] ?? r.type,
     rangeKm: num(r.range_km),
@@ -35,10 +45,18 @@ function toCatalogItem(r) {
 const SELECT = `
   SELECT v.id::int AS id,
          COALESCE(v.title_ua, v.brand || ' ' || v.model) AS name,
-         v.brand,
+         v.brand, v.owner_id, v.description_ua, v.requires_license, v.current_station_id,
+         (SELECT name FROM rental_stations WHERE id=v.current_station_id AND is_active) AS station,
+         (SELECT split_part(full_name,' ',1) FROM users WHERE id=v.owner_id) AS owner,
+         ARRAY(SELECT url FROM vehicle_photos WHERE vehicle_id=v.id AND NOT is_360 ORDER BY is_cover DESC,sort_order,id) AS photos,
+         ARRAY(SELECT url FROM vehicle_photos WHERE vehicle_id=v.id AND is_360 ORDER BY sort_order,id) AS frames,
+         (SELECT COALESCE(json_agg(json_build_array(start_at,end_at) ORDER BY start_at),'[]') FROM bookings
+          WHERE vehicle_id=v.id AND status IN ('pending','active') AND end_at>now()) AS busy,
          v.type::text AS type,
          v.min_driver_age,
-         (v.status = 'free') AS available,
+         EXISTS (SELECT 1 FROM bookings bh WHERE bh.vehicle_id=v.id AND bh.status='active' AND bh.handed_over_at IS NOT NULL) AS in_rental,
+         (v.status = 'free' AND NOT EXISTS (SELECT 1 FROM bookings b2
+            WHERE b2.vehicle_id=v.id AND b2.status IN ('pending','active') AND (b2.handed_over_at IS NOT NULL OR (b2.start_at<=now() AND b2.end_at>now())))) AS available,
          o.range_km, o.max_speed_kmh, o.power_watts, o.battery_capacity_wh,
          o.max_payload_kg, o.vehicle_weight_kg, o.battery_type::text AS battery_type,
          o.has_luggage_rack, o.has_child_seat, o.has_second_battery,
@@ -48,9 +66,11 @@ const SELECT = `
     JOIN vehicle_options o ON o.vehicle_id = v.id
     JOIN vehicle_tariffs t ON t.vehicle_id = v.id AND t.price_day IS NOT NULL
     LEFT JOIN bookings b   ON b.vehicle_id = v.id AND b.status IN ('active', 'completed')
-   WHERE v.moderation_status = 'approved'
+   WHERE v.moderation_status IN ('approved','published')
      AND NOT v.is_blocked
-     AND v.status <> 'retired'`;
+     AND (v.current_station_id IS NULL OR EXISTS (SELECT 1 FROM rental_stations s WHERE s.id=v.current_station_id AND s.is_active))
+     AND v.status NOT IN ('retired','maintenance')
+     AND EXISTS (SELECT 1 FROM users u WHERE u.id=v.owner_id AND NOT u.is_blacklisted AND u.deleted_at IS NULL)`;
 
 const GROUP = ' GROUP BY v.id, o.vehicle_id, t.vehicle_id';
 

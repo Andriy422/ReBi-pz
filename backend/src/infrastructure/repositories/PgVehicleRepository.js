@@ -35,7 +35,7 @@ class PgVehicleRepository extends VehicleRepository {
          LEFT JOIN vehicle_telemetry t ON t.vehicle_id = v.id
          LEFT JOIN rental_stations   s ON s.id = v.current_station_id
         WHERE v.status = 'free'
-          AND v.moderation_status = 'approved'
+          AND v.moderation_status IN ('approved','published')
           AND NOT v.is_blocked
         ORDER BY v.id`
     );

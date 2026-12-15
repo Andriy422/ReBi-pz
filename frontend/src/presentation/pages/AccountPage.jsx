@@ -1,37 +1,71 @@
+import { t } from '../../language'
+import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Header from '../components/Header'
 import Button from '../components/Button'
-import ActiveBookings from '../components/account/ActiveBookings'
-import BookingHistory from '../components/account/BookingHistory'
-import PaymentCards from '../components/account/PaymentCards'
-import Promotions from '../components/account/Promotions'
+import Bookings from '../components/account/Bookings'
+import Stations from '../components/account/Stations'
+import Articles from '../components/account/Articles'
+import Calendar from '../components/account/Calendar'
+import Fleet from '../components/account/Fleet'
+import Admin from '../components/account/Admin'
+import Favorites from '../components/account/Favorites'
 import ProfileSection from '../components/account/ProfileSection'
 import SettingsSection from '../components/account/SettingsSection'
 import { useAuth } from '../hooks/useAuth'
-import { useMyBookings } from '../hooks/useBookings'
+
 import './AccountPage.css'
 
-const sections = [
-  { key: 'profile', label: 'Мій профіль', title: 'Мій профіль' },
-  { key: 'active', label: 'Активні бронювання', title: 'Активні бронювання' },
-  { key: 'history', label: 'Історія замовлень', title: 'Історія замовлень' },
-  { key: 'cards', label: 'Платіжні картки', title: 'Платіжні картки' },
-  { key: 'promos', label: 'Акції та знижки', title: 'Акції та знижки' },
-  { key: 'settings', label: 'Налаштування', title: 'Налаштування' },
+const common = [
+  { key: 'profile', label: t('Мій профіль', 'My profile'), title: t('Мій профіль', 'My profile') },
+  {
+    key: 'active',
+    label: t('Активні бронювання', 'Active bookings'),
+    title: t('Активні бронювання', 'Active bookings'),
+  },
+  {
+    key: 'history',
+    label: t('Історія замовлень', 'Booking history'),
+    title: t('Історія замовлень', 'Booking history'),
+  },
+  { key: 'favorites', label: t('Обране', 'Favorites'), title: t('Обране', 'Favorites') },
+  { key: 'settings', label: t('Налаштування', 'Settings'), title: t('Налаштування', 'Settings') },
 ]
 
 export default function AccountPage() {
   const { user, signOut } = useAuth()
-  const { bookings, loading, reload } = useMyBookings()
+  const sections = [...common]
+  if (user.role === 'landlord')
+    sections.push(
+      { key: 'fleet', label: t('Мій транспорт', 'My vehicles') },
+      { key: 'calendar', label: t('Календар', 'Calendar') },
+      { key: 'requests', label: t('Заявки на оренду', 'Rental requests') },
+    )
+  if (user.role === 'admin')
+    sections.push(
+      { key: 'vehicles', label: t('Оголошення', 'Listings') },
+      { key: 'queue', label: t('Модерація', 'Moderation') },
+      { key: 'users', label: t('Користувачі', 'Users') },
+      { key: 'rentals', label: t('Усі бронювання', 'All bookings') },
+      { key: 'stations', label: t('Станції платформи', 'Platform stations') },
+      { key: 'articles', label: t('Статті', 'Articles') },
+    )
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
 
   const requested = params.get('tab')
-  const current = sections.find((s) => s.key === requested) ?? sections[1]
+  const current =
+    sections.find((s) => s.key === requested) ??
+    (user.role === 'admin' ? sections.find((s) => s.key === 'queue') : sections[1])
 
+  const [logoutFailed, setLogoutFailed] = useState(false)
   const handleSignOut = async () => {
-    await signOut()
-    navigate('/', { replace: true })
+    try {
+      await signOut()
+      navigate('/', { replace: true })
+    } catch {
+      setLogoutFailed(true)
+    }
   }
 
   const renderSection = () => {
@@ -39,15 +73,31 @@ export default function AccountPage() {
       case 'profile':
         return <ProfileSection />
       case 'history':
-        return loading ? <p>Завантаження…</p> : <BookingHistory bookings={bookings} />
-      case 'cards':
-        return <PaymentCards />
-      case 'promos':
-        return <Promotions />
+        return <Bookings history />
+      case 'favorites':
+        return <Favorites />
       case 'settings':
         return <SettingsSection />
+      case 'fleet':
+        return <Fleet />
+      case 'stations':
+        return <Stations scope={user.role} />
+      case 'calendar':
+        return <Calendar />
+      case 'articles':
+        return <Articles />
+      case 'requests':
+        return <Bookings side="landlord" />
+      case 'users':
+        return <Admin users />
+      case 'vehicles':
+        return <Admin vehicles />
+      case 'queue':
+        return <Admin />
+      case 'rentals':
+        return <Bookings side="admin" />
       default:
-        return loading ? <p>Завантаження…</p> : <ActiveBookings bookings={bookings} onChanged={reload} />
+        return <Bookings />
     }
   }
 
@@ -57,7 +107,13 @@ export default function AccountPage() {
       <div className="account">
         <aside className="account__side">
           <div className="account__profile">
-            <span className="account__avatar">{user.name.charAt(0)}</span>
+            <span className="account__avatar">
+              {user.avatarUrl ? (
+                <img alt="" src={user.avatarUrl} referrerPolicy="no-referrer" />
+              ) : (
+                user.name.charAt(0)
+              )}
+            </span>
             <div>
               <strong>{user.name}</strong>
               <small>{user.email}</small>
@@ -78,14 +134,21 @@ export default function AccountPage() {
           </nav>
 
           <Button variant="secondary" onClick={handleSignOut}>
-            Вийти
+            {t('Вийти', 'Sign out')}
           </Button>
+          {logoutFailed && (
+            <p role="alert">
+              {t(
+                'Не вдалося вийти. Перевірте з’єднання і спробуйте ще раз.',
+                'Sign-out failed. Check your connection and try again.',
+              )}
+            </p>
+          )}
         </aside>
 
         <section className="account__main">
-          <h1>{current.title}</h1>
-          {renderSection()}
-          <p className="account__demo">Демо-дані: бронювання й налаштування зберігаються лише у вашому браузері</p>
+          <h1>{current.title || current.label}</h1>
+          <div key={user.id + '-' + current.key}>{renderSection()}</div>
         </section>
       </div>
     </>

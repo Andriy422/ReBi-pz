@@ -10,8 +10,8 @@ INSERT INTO users (email, full_name, role) VALUES
   ('landlord@rebi.test', 'Орендодавець (seed)',    'landlord')
 ON CONFLICT (email) DO NOTHING;
 
-INSERT INTO rental_stations (name, address, latitude, longitude)
-SELECT 'Центр', 'вул. Староєврейська, 12', 49.841400, 24.032000
+INSERT INTO rental_stations (district, name, address, latitude, longitude)
+SELECT 'halytskyi', 'Центр', 'вул. Староєврейська, 12', 49.841400, 24.032000
 WHERE NOT EXISTS (SELECT 1 FROM rental_stations WHERE name = 'Центр');
 
 DO $$

@@ -20,19 +20,25 @@ const pagination = { page: z.coerce.number().int().min(1).default(1), limit: z.c
 
 const phone = z.string().trim().regex(/^\+?[0-9]{9,15}$/, 'Телефон у форматі +380XXXXXXXXX');
 
+const district = z.enum(['halytskyi', 'zaliznychnyi', 'lychakivskyi', 'sykhivskyi', 'frankivskyi', 'shevchenkivskyi']).optional();
+
 const schemas = {
   id,
   idParams: z.object({ id }),
   vehiclePhotoParams: z.object({ id, photoId: id }),
 
-  googleLogin: z.object({ idToken: z.string().min(10) }),
+  article: z.object({slug:text(100).regex(/^[a-z0-9-]+$/), title:text(160), excerpt:text(400), body:z.array(text(8000)).min(1).max(60), visible:z.boolean()}),
+  closeAccount: z.object({email:z.string().email()}),
+  message: z.object({ body: text(1500) }),
+  favorite: z.object({ selected: z.boolean() }),
+  googleLogin: z.object({ idToken: z.string().min(10).max(8192), session: z.literal('cookie').optional() }),
   devLogin: z.object({
     email: z.string().email(),
     fullName: z.string().trim().max(150).optional(),
     role: z.enum(['tenant', 'landlord', 'admin']).default('tenant'),
   }),
   updateProfile: z
-    .object({ fullName: text(150).optional(), phone: phone.optional(), preferredLang: z.enum(['uk', 'en']).optional() })
+    .object({ fullName: text(150).optional(), phone: phone.nullable().optional(), emailNotifications: z.boolean().optional(), preferredLang: z.enum(['uk', 'en']).optional() })
     .strict(),
 
   catalogQuery: z
@@ -83,6 +89,7 @@ const schemas = {
   review: z.object({ rating: z.number().int().min(1).max(5), comment: z.string().trim().max(2000).optional() }),
   captureDeposit: z.object({ amount: z.number().positive().max(1_000_000), reason: text(1000) }),
   myBookingsQuery: z.object({
+    group: z.enum(['open','history','all']).default('all'),
     status: z.enum(['pending', 'active', 'completed', 'cancelled']).optional(),
     ...pagination,
   }),
@@ -101,6 +108,7 @@ const schemas = {
   docType: z.object({ docType: z.enum(['registration', 'purchase_receipt', 'other']) }),
 
   station: z.object({
+    district,
     name: text(150),
     address: text(255),
     city: text(100).optional(),
@@ -110,6 +118,7 @@ const schemas = {
   }),
   stationUpdate: z
     .object({
+      district,
       name: text(150).optional(),
       address: text(255).optional(),
       city: text(100).optional(),

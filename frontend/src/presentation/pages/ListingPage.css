@@ -1,0 +1,32 @@
+.listing-layout {
+  width: min(100%, 800px);
+  margin-inline: auto;
+}
+.listing-layout h1 {
+  margin: 0 0 24px;
+  font-size: clamp(28px, 3vw, 40px);
+}
+.listing-layout .fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.listing-layout label {
+  min-width: 0;
+}
+.listing-layout label > * {
+  width: 100%;
+}
+.pickup-map {
+  height: 300px;
+  isolation: isolate;
+  border-radius: 16px;
+  cursor: crosshair;
+}
+.listed {
+  max-width: 680px;
+  align-self: center;
+}
+@media (max-width: 510px) {
+  .listing-layout .fields {
+    grid-template-columns: 1fr;
+  }
+}

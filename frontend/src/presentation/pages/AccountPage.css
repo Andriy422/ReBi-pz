@@ -122,6 +122,14 @@
   color: var(--muted);
 }
 
+@media (min-width: 901px) {
+  .account__side {
+    position: sticky;
+    top: var(--nav-offset);
+    max-height: calc(100dvh - var(--nav-offset) - 16px);
+    overflow-y: auto;
+  }
+}
 @media (max-width: 900px) {
   .account {
     grid-template-columns: 1fr;

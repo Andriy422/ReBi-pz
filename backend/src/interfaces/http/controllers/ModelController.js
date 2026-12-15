@@ -10,7 +10,7 @@ class ModelController {
     try {
       const { limit } = parse(schemas.popularQuery, req.query);
       const models = await this.listPopularModels.execute({ limit });
-      res.json(models.map((m) => ({ brand: m.brand, model: m.model, type: m.type, bookingsCount: m.bookingsCount, imageUrl: m.imageUrl })));
+      res.json(models);
     } catch (err) {
       next(err);
     }

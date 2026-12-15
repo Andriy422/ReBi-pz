@@ -17,7 +17,11 @@ async function request(path, options = {}) {
     ...options,
   })
   if (!response.ok) {
-    throw new HttpError(response.status, `Помилка запиту: ${response.status}`)
+    const data = await response.json().catch(() => null)
+    throw new HttpError(
+      response.status,
+      data?.error || (response.status === 413 ? 'Файл завеликий' : 'Не вдалося виконати запит'),
+    )
   }
   if (response.status === 204) return null
   return response.json() // якщо прийшов не JSON (наприклад, HTML), буде виняток -> спрацює fallback

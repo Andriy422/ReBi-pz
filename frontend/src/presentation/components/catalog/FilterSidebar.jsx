@@ -1,3 +1,4 @@
+import { t } from '../../../language'
 import { useState } from 'react'
 import { vehicleTypeLabel } from '../../../domain/entities/vehicle'
 import { batteryLabels, optionLabels, rangeLabels } from '../../../domain/entities/catalogModel'
@@ -37,48 +38,62 @@ export default function FilterSidebar({ filters, onChange, brands, total, onRese
   const shownBrands = showAllBrands || brandQuery ? visibleBrands : visibleBrands.slice(0, 5)
 
   return (
-    <aside className={`filters ${open ? 'is-open' : ''}`} aria-label="Фільтри">
+    <aside className={`filters ${open ? 'is-open' : ''}`} aria-label={t('Фільтри', 'Filters')}>
       <div className="filters__head">
-        <h2>Фільтри</h2>
+        <h2>{t('Фільтри', 'Filters')}</h2>
         <div className="filters__head-actions">
           <button type="button" className="filters__reset" onClick={onReset}>
-            Скинути все
+            {t('Скинути все', 'Clear all')}
           </button>
-          <button type="button" className="filters__close" onClick={onClose} aria-label="Закрити фільтри">
+          <button
+            type="button"
+            className="filters__close"
+            onClick={onClose}
+            aria-label={t('Закрити фільтри', 'Close filters')}
+          >
             ✕
           </button>
         </div>
       </div>
 
-      <Group title="Тип транспорту">
-        {Object.entries(vehicleTypeLabel).map(([value, label]) => (
-          <Check
-            key={value}
-            label={label}
-            checked={filters.types.includes(value)}
-            onChange={() => set({ types: toggle(filters.types, value) })}
-          />
-        ))}
+      <Group title={t('Тип транспорту', 'Vehicle type')}>
+        {Object.entries(vehicleTypeLabel)
+          .filter(([value]) => value !== 'scooter')
+          .map(([value, label]) => (
+            <Check
+              key={value}
+              label={label}
+              checked={filters.types.includes(value)}
+              onChange={() => set({ types: toggle(filters.types, value) })}
+            />
+          ))}
       </Group>
 
-      <Group title="Бренд / модель">
+      <Group title={t('Бренд / модель', 'Brand / model')}>
         <input
           className="finput"
-          placeholder="Знайти бренд…"
+          placeholder={t('Знайти бренд…', 'Find a brand…')}
           value={brandQuery}
           onChange={(e) => setBrandQuery(e.target.value)}
         />
         {shownBrands.map((b) => (
-          <Check key={b} label={b} checked={filters.brands.includes(b)} onChange={() => set({ brands: toggle(filters.brands, b) })} />
+          <Check
+            key={b}
+            label={b}
+            checked={filters.brands.includes(b)}
+            onChange={() => set({ brands: toggle(filters.brands, b) })}
+          />
         ))}
         {!brandQuery && visibleBrands.length > 5 && (
           <button type="button" className="filters__more" onClick={() => setShowAllBrands(!showAllBrands)}>
-            {showAllBrands ? 'Показати менше' : `Показати ще ${visibleBrands.length - 5}`}
+            {showAllBrands
+              ? t('Показати менше', 'Show less')
+              : t(`Показати ще ${visibleBrands.length - 5}`, `Show ${visibleBrands.length - 5} more`)}
           </button>
         )}
       </Group>
 
-      <Group title="Запас ходу">
+      <Group title={t('Запас ходу', 'Range')}>
         <div className="fchips">
           {Object.entries(rangeLabels).map(([value, label]) => (
             <button
@@ -93,15 +108,25 @@ export default function FilterSidebar({ filters, onChange, brands, total, onRese
         </div>
       </Group>
 
-      <Group title="Максимальна швидкість">
-        <DualRangeSlider {...SPEED_RANGE} value={filters.speed} onChange={(speed) => set({ speed })} unit="км/год" />
+      <Group title={t('Максимальна швидкість', 'Top speed')}>
+        <DualRangeSlider
+          {...SPEED_RANGE}
+          value={filters.speed}
+          onChange={(speed) => set({ speed })}
+          unit={t('км/год', 'km/h')}
+        />
       </Group>
 
-      <Group title="Потужність мотора">
-        <DualRangeSlider {...POWER_RANGE} value={filters.power} onChange={(power) => set({ power })} unit="Вт" />
+      <Group title={t('Потужність мотора', 'Motor power')}>
+        <DualRangeSlider
+          {...POWER_RANGE}
+          value={filters.power}
+          onChange={(power) => set({ power })}
+          unit={t('Вт', 'W')}
+        />
       </Group>
 
-      <Group title="Максимальне навантаження">
+      <Group title={t('Максимальне навантаження', 'Max load')}>
         <input
           className="frange"
           type="range"
@@ -110,12 +135,14 @@ export default function FilterSidebar({ filters, onChange, brands, total, onRese
           step={LOAD_RANGE.step}
           value={filters.minLoad}
           onChange={(e) => set({ minLoad: Number(e.target.value) })}
-          aria-label="Мінімальне навантаження"
+          aria-label={t('Мінімальне навантаження', 'Minimum load')}
         />
-        <small className="filters__hint">{filters.minLoad === 0 ? 'будь-яке' : `від ${filters.minLoad} кг`}</small>
+        <small className="filters__hint">
+          {filters.minLoad === 0 ? t('будь-яке', 'any') : `від ${filters.minLoad} кг`}
+        </small>
       </Group>
 
-      <Group title="Акумулятор">
+      <Group title={t('Акумулятор', 'Battery')}>
         {Object.entries(batteryLabels).map(([value, label]) => (
           <Check
             key={value}
@@ -126,7 +153,7 @@ export default function FilterSidebar({ filters, onChange, brands, total, onRese
         ))}
       </Group>
 
-      <Group title="Додаткові опції">
+      <Group title={t('Додаткові опції', 'Extras')}>
         {Object.entries(optionLabels).map(([value, label]) => (
           <Check
             key={value}
@@ -137,7 +164,7 @@ export default function FilterSidebar({ filters, onChange, brands, total, onRese
         ))}
       </Group>
 
-      <Group title="Вік водія">
+      <Group title={t('Вік водія', 'Rider age')}>
         <div className="fchips">
           {[14, 16, 18].map((age) => (
             <button
@@ -146,19 +173,25 @@ export default function FilterSidebar({ filters, onChange, brands, total, onRese
               className={`fchip ${filters.driverAge === age ? 'is-active' : ''}`}
               onClick={() => set({ driverAge: filters.driverAge === age ? null : age })}
             >
-              від {age}
+              {t('від ', 'from ')}
+              {age}
             </button>
           ))}
         </div>
       </Group>
 
-      <Group title="Ціна за добу">
-        <DualRangeSlider {...PRICE_RANGE} value={filters.price} onChange={(price) => set({ price })} unit="грн" />
+      <Group title={t('Ціна за добу', 'Daily price')}>
+        <DualRangeSlider
+          {...PRICE_RANGE}
+          value={filters.price}
+          onChange={(price) => set({ price })}
+          unit={t('грн', 'UAH')}
+        />
       </Group>
 
-      <Group title="Доступність">
+      <Group title={t('Доступність', 'Availability')}>
         <Check
-          label="Лише вільні зараз"
+          label={t('Лише вільні зараз', 'Available now')}
           checked={filters.onlyAvailable}
           onChange={() => set({ onlyAvailable: !filters.onlyAvailable })}
         />
@@ -166,10 +199,11 @@ export default function FilterSidebar({ filters, onChange, brands, total, onRese
 
       <div className="filters__actions">
         <Button type="button" onClick={onApply}>
-          Показати {total} {pluralModels(total)}
+          {t('Показати ', 'Show ')}
+          {total} {pluralModels(total)}
         </Button>
         <Button type="button" variant="secondary" onClick={onReset}>
-          Скинути
+          {t('Скинути', 'Reset')}
         </Button>
       </div>
     </aside>

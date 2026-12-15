@@ -11,7 +11,8 @@ export const normalizeStatus = (value) => STATUS[value] ?? value
 export const normalizeBattery = (value) => BATTERY[value] ?? value
 
 // pg віддає NUMERIC і BIGINT рядками ("250.00", "7"), тому приводимо до чисел
-export const toNumber = (value) => (value === null || value === undefined || value === '' ? undefined : Number(value))
+export const toNumber = (value) =>
+  value === null || value === undefined || value === '' ? undefined : Number(value)
 
 export function ensureArray(data) {
   if (!Array.isArray(data)) throw new Error('Невірна відповідь API: очікувався масив')
@@ -23,6 +24,16 @@ export function mapCatalogDto(dto) {
   return createCatalogModel({
     id: toNumber(dto.id),
     name: dto.name,
+    description: dto.description,
+    owner: dto.owner,
+    inRental: dto.inRental,
+    ownerId: dto.ownerId,
+    requiresLicense: dto.requiresLicense,
+    station: dto.station,
+    stationId: dto.stationId,
+    photos: dto.photos,
+    frames: dto.frames,
+    busy: dto.busy,
     brand: dto.brand ?? '',
     type: normalizeType(dto.type),
     rangeKm: toNumber(dto.rangeKm),
@@ -47,6 +58,9 @@ export function mapUserDto(dto) {
     id: dto.id,
     name: dto.fullName || dto.name || dto.email,
     email: dto.email,
+    phone: dto.phone,
+    emailNotifications: dto.emailNotifications,
+    preferredLang: dto.preferredLang,
     role: dto.role ?? 'tenant',
     avatarUrl: dto.avatarUrl ?? null,
   }

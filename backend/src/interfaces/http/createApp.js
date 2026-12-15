@@ -1,14 +1,15 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const { createRoutes } = require('./routes');
 
 function createApp(controllers) {
   const app = express();
   app.set('trust proxy', 1); // за nginx, щоб ліміти рахувалися по справжньому IP
   app.use(helmet());
-  app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : true }));
+  if (controllers.services.storage) app.use('/uploads', express.static(controllers.services.storage.publicDir));
+  app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : false }));
   app.use(express.json({ limit: '100kb' }));
   app.use('/api', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }));
 
@@ -22,6 +23,8 @@ function createApp(controllers) {
   // єдиний обробник помилок — завжди останній
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
+    const mapped = mapError(err);
+    if (mapped) return res.status(mapped.status).json({ error: mapped.message });
     const status = err.status || 500;
     if (status >= 500) console.error(err);
     res.status(status).json({ error: status < 500 ? err.message : 'Помилка сервера' });
@@ -30,4 +33,15 @@ function createApp(controllers) {
   return app;
 }
 
-module.exports = { createApp };
+function mapError(err) {
+  if (err.name === 'AppError') return err;
+  if (err.code === '23505' && err.constraint === 'one_outstanding_handover') return { status: 409, message: 'Спершу підтвердьте повернення транспорту за попередньою орендою' };
+  if (err.code === '23505' && err.constraint === 'users_phone_key') return { status: 409, message: 'Цей номер телефону вже використовується' };
+  if (err.code === '23514' && /blacklisted/i.test(err.message)) return { status: 403, message: 'Доступ заборонено' };
+  if (err.constraint === 'one_outstanding_handover') return { status: 409, message: 'Спершу підтвердіть повернення попередньої оренди' };
+  if (err.code === '23P01') return { status: 409, message: 'Цей час уже зайнято. Виберіть інший період.' };
+  if (['23514', '23505', '23503'].includes(err.code)) return { status: 409, message: 'Зміна недоступна. Перевірте дані.' };
+  if (err.code === '22P02' || err.name === 'MulterError') return { status: 400, message: 'Перевірте значення та розмір файлів' };
+  return null;
+}
+module.exports = { createApp, mapError };

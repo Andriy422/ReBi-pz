@@ -5,6 +5,7 @@ import { AuthModalProvider } from './presentation/context/AuthModalProvider'
 import ScrollToHash from './presentation/components/ScrollToHash'
 import CookieBanner from './presentation/components/CookieBanner'
 import ProtectedRoute from './presentation/components/ProtectedRoute'
+import ListingPage from './presentation/pages/ListingPage'
 import HomePage from './presentation/pages/HomePage'
 import LoginPage from './presentation/pages/LoginPage'
 import AccountPage from './presentation/pages/AccountPage'
@@ -28,6 +29,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/list" element={<ListingPage />} />
               <Route path="/catalog" element={<CatalogPage />} />
               <Route path="/catalog/:id" element={<VehiclePage />} />
               <Route

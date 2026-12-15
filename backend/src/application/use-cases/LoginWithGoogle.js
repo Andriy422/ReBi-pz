@@ -20,7 +20,7 @@ class LoginWithGoogle {
     }
 
     const user = await this.userRepository.upsertFromGoogle(profile);
-    if (user.googleSub !== profile.sub) throw new AppError(409, 'Цей email привʼязано до іншого акаунта Google');
+    if (user?.googleSub !== profile.sub) throw new AppError(409, 'Ця електронна адреса вже використовується іншим профілем');
     if (user.deletedAt || user.isBlacklisted) throw new AppError(403, 'Доступ заборонено');
 
     return { token: this.tokenService.sign(user), user };

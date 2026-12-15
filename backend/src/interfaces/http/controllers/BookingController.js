@@ -40,6 +40,11 @@ class BookingController {
     res.json(bookingDto(await this.uc.extendBooking.execute({ user: req.user, id, endAt }), req.user));
   });
 
+  handover = run(async (req, res) => {
+    const { id } = parse(schemas.idParams, req.params);
+    res.json(bookingDto(await this.uc.handOverBooking.execute({ user: req.user, id }), req.user));
+  });
+
   complete = run(async (req, res) => {
     const { id } = parse(schemas.idParams, req.params);
     res.json(bookingDto(await this.uc.completeBooking.execute({ user: req.user, id }), req.user));

@@ -4,6 +4,9 @@ const { badRequest } = require('../../../domain/errors');
 
 const run = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
 
+// Станції платформи мають owner_id IS NULL.
+const stationOwner = user => user.role === 'admin' ? { id: null } : user;
+
 class LandlordController {
   constructor(uc) {
     this.uc = uc;
@@ -41,7 +44,7 @@ class LandlordController {
 
   addPhotos = run(async (req, res) => {
     const { id } = parse(schemas.idParams, req.params);
-    res.status(201).json(await this.uc.addVehiclePhotos.execute({ user: req.user, id, files: req.files }));
+    res.status(201).json(await this.uc.addVehiclePhotos.execute({ user: req.user, id, files: req.files, frames: req.body.frames === "on" }));
   });
 
   removePhoto = run(async (req, res) => {
@@ -56,14 +59,14 @@ class LandlordController {
     res.status(201).json(await this.uc.addVehicleDocument.execute({ user: req.user, id, docType, file: req.file }));
   });
 
-  listStations = run(async (req, res) => res.json(await this.uc.manageStations.list({ user: req.user })));
+  listStations = run(async (req, res) => res.json(await this.uc.manageStations.list({ user: stationOwner(req.user) })));
 
-  createStation = run(async (req, res) => res.status(201).json(await this.uc.manageStations.create({ user: req.user, input: parse(schemas.station, req.body) })));
+  createStation = run(async (req, res) => res.status(201).json(await this.uc.manageStations.create({ user: stationOwner(req.user), input: parse(schemas.station, req.body) })));
 
   updateStation = run(async (req, res) => {
     const { id } = parse(schemas.idParams, req.params);
     const input = parse(schemas.stationUpdate, req.body);
-    res.json(await this.uc.manageStations.update({ user: req.user, id, input }));
+    res.json(await this.uc.manageStations.update({ user: stationOwner(req.user), id, input }));
   });
 
   calendar = run(async (req, res) => {

@@ -108,7 +108,7 @@ class AddVehiclePhotos {
     Object.assign(this, { landlordRepository, storage });
   }
 
-  async execute({ user, id, files }) {
+  async execute({ user, id, files, frames }) {
     if (!files || files.length === 0) throw badRequest('Додайте хоча б одне фото (поле "photos")');
     if (!(await this.landlordRepository.getOwnedFull(user.id, id))) throw notFound('Транспорт не знайдено');
 
@@ -120,7 +120,7 @@ class AddVehiclePhotos {
     const urls = [];
     for (const f of checked) urls.push(await this.storage.savePublic(f.buffer, f.ext));
     try {
-      return await this.landlordRepository.addPhotos(user.id, id, urls);
+      return await this.landlordRepository.addPhotos(user.id, id, urls, frames);
     } catch (err) {
       await Promise.all(urls.map((u) => this.storage.removePublic(u)));
       throw err;

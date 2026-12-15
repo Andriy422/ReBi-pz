@@ -3,7 +3,7 @@ const { UserRepository } = require('../../domain/repositories/UserRepository');
 const { User } = require('../../domain/entities/User');
 const { camelRows } = require('../db/sql');
 
-const COLUMNS = 'id, email, full_name, phone, role, preferred_lang, google_sub, is_blacklisted, deleted_at';
+const COLUMNS = 'id, email, full_name, phone, role, preferred_lang, email_notifications, avatar_url, google_sub, is_blacklisted, deleted_at';
 
 const toUser = (r) =>
   r &&
@@ -12,6 +12,8 @@ const toUser = (r) =>
     email: r.email,
     fullName: r.full_name,
     phone: r.phone,
+    avatarUrl: r.avatar_url,
+    emailNotifications: r.email_notifications,
     role: r.role,
     preferredLang: r.preferred_lang,
     googleSub: r.google_sub,
@@ -30,20 +32,16 @@ class PgUserRepository extends UserRepository {
     return toUser(rows[0]) || null;
   }
 
-  async upsertFromGoogle({ sub, email, fullName }) {
-    const bySub = await this.database.query(`SELECT ${COLUMNS} FROM users WHERE google_sub = $1`, [sub]);
-    if (bySub.rows[0]) return toUser(bySub.rows[0]);
-
+  async upsertFromGoogle({ sub, email, fullName, avatarUrl }) {
+    // Не прив’язуємо наявний профіль за збігом email без підтвердження власника.
     const { rows } = await this.database.query(
-      `INSERT INTO users (email, full_name, google_sub)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (email) DO UPDATE
-         SET google_sub = COALESCE(users.google_sub, EXCLUDED.google_sub),
-             full_name  = COALESCE(users.full_name,  EXCLUDED.full_name)
-       RETURNING ${COLUMNS}`,
-      [email, fullName, sub]
+      `INSERT INTO users (email, full_name, google_sub, avatar_url)
+       VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING ${COLUMNS}`,
+      [email, fullName, sub, avatarUrl]
     );
-    return toUser(rows[0]);
+    if (rows[0]) return toUser(rows[0]);
+    const existing = await this.database.query(`UPDATE users SET avatar_url=$2 WHERE google_sub=$1 AND deleted_at IS NULL RETURNING ${COLUMNS}`, [sub, avatarUrl]);
+    return toUser(existing.rows[0]) || null;
   }
 
   // Лише для локальної розробки (DEV_AUTH=true)
@@ -59,14 +57,14 @@ class PgUserRepository extends UserRepository {
     return toUser(rows[0]);
   }
 
-  async updateProfile(id, { fullName, phone, preferredLang }) {
+  async updateProfile(id, { fullName, phone, preferredLang, emailNotifications }) {
     const { rows } = await this.database.query(
       `UPDATE users SET
          full_name      = COALESCE($2, full_name),
-         phone          = COALESCE($3, phone),
-         preferred_lang = COALESCE($4, preferred_lang)
+         phone          = CASE WHEN $6 THEN $3 ELSE phone END,
+         preferred_lang = COALESCE($4, preferred_lang), email_notifications=COALESCE($5,email_notifications)
        WHERE id = $1 RETURNING ${COLUMNS}`,
-      [id, fullName ?? null, phone ?? null, preferredLang ?? null]
+      [id, fullName ?? null, phone ?? null, preferredLang ?? null, emailNotifications ?? null, phone !== undefined]
     );
     return toUser(rows[0]) || null;
   }

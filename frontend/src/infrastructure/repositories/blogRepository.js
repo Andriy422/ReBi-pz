@@ -1,7 +1,5 @@
-// INFRASTRUCTURE: ТИМЧАСОВІ демо-статті блогу. Пізніше — API або CMS.
+import { getJson } from '../http/httpClient'
 import { createBlogPost } from '../../domain/entities/blogPost'
-
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const posts = [
   {
@@ -51,15 +49,15 @@ const posts = [
   },
 ].map(createBlogPost)
 
-export function makeMockBlogRepository() {
+export function makeBlogRepository() {
+  async function findAll() {
+    const articles = await getJson('/api/articles')
+    return [...articles.map(createBlogPost), ...posts.filter((p) => !articles.some((a) => a.slug === p.slug))]
+  }
   return {
-    async findAll() {
-      await delay(200)
-      return posts
-    },
+    findAll,
     async findBySlug(slug) {
-      await delay(150)
-      return posts.find((p) => p.slug === slug) ?? null
+      return (await findAll()).find((p) => p.slug === slug) || null
     },
   }
 }

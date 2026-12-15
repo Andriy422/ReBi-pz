@@ -25,7 +25,7 @@ class PgBookingRepository {
   // Чи є майбутні/поточні pending|active броні (перед переведенням у ТО чи списанням)
   async hasOpenBookings(vehicleId) {
     const { rows } = await this.database.query(
-      `SELECT 1 FROM bookings WHERE vehicle_id = $1 AND status IN ('pending', 'active') AND end_at > now() LIMIT 1`,
+      `SELECT 1 FROM bookings WHERE vehicle_id = $1 AND status IN ('pending', 'active') AND (end_at > now() OR handed_over_at IS NOT NULL) LIMIT 1`,
       [vehicleId]
     );
     return rows.length > 0;
@@ -70,12 +70,6 @@ class PgBookingRepository {
             [id, it.accessoryId, it.quantity, it.unitPrice, it.totalPrice]
           );
         }
-        if (b.depositAmount > 0) {
-          await c.query(
-            `INSERT INTO deposits (booking_id, amount, currency, method, status) VALUES ($1,$2,$3,'card_hold','pending')`,
-            [id, b.depositAmount, b.currency]
-          );
-        }
         return id;
       },
       { actorId: b.tenantId }
@@ -86,8 +80,8 @@ class PgBookingRepository {
     const main = await this.database.query(
       `SELECT b.*,
               v.brand, v.model, v.type AS vehicle_type, v.title_ua, v.title_en,
-              tu.full_name AS tenant_name, tu.email AS tenant_email, tu.phone AS tenant_phone, tu.preferred_lang AS tenant_lang,
-              lu.full_name AS landlord_name, lu.email AS landlord_email, lu.phone AS landlord_phone, lu.preferred_lang AS landlord_lang,
+              tu.full_name AS tenant_name, CASE WHEN tu.email_notifications THEN tu.email END AS tenant_email, tu.phone AS tenant_phone, tu.preferred_lang AS tenant_lang,
+              lu.full_name AS landlord_name, CASE WHEN lu.email_notifications THEN lu.email END AS landlord_email, lu.phone AS landlord_phone, lu.preferred_lang AS landlord_lang,
               ps.name AS pickup_name, ps.address AS pickup_address, ps.latitude AS pickup_lat, ps.longitude AS pickup_lng,
               rs.name AS return_name, rs.address AS return_address, rs.latitude AS return_lat, rs.longitude AS return_lng
          FROM bookings b
@@ -100,7 +94,7 @@ class PgBookingRepository {
       [id]
     );
     if (!main.rows[0]) return null;
-    const [acc, dep, rev] = await Promise.all([
+    const [acc, dep] = await Promise.all([
       this.database.query(
         `SELECT ba.accessory_id, a.code, a.name_ua, a.name_en, a.price_type, ba.quantity, ba.unit_price, ba.total_price
            FROM booking_accessories ba JOIN accessories a ON a.id = ba.accessory_id WHERE ba.booking_id = $1 ORDER BY ba.id`,
@@ -111,32 +105,42 @@ class PgBookingRepository {
            FROM deposits WHERE booking_id = $1 ORDER BY attempt DESC LIMIT 1`,
         [id]
       ),
-      this.database.query('SELECT author_id, target_id, target_role, rating, comment, created_at FROM reviews WHERE booking_id = $1', [id]),
     ]);
     return {
       ...camelRow(main.rows[0]),
       accessories: camelRows(acc.rows),
       deposit: dep.rows[0] ? camelRow(dep.rows[0]) : null,
-      reviews: camelRows(rev.rows),
+
     };
   }
 
-  async listForUser(userId, side, { status, limit, offset }) {
+  async messages(id, viewerId) {
+    const {rows}=await this.database.query(`
+      SELECT m.id,m.sender_id=$2 AS mine,m.body,m.sent_at AS "sentAt"
+      FROM booking_messages m JOIN bookings b ON m.booking_id=b.id
+      WHERE b.id=$1 AND $2 IN (b.tenant_id,b.landlord_id) ORDER BY m.id DESC LIMIT 100`,[id,viewerId]);
+    return rows.reverse();
+  }
+
+  async listForUser(userId, side, { status, group, limit, offset }) {
     const col = side === 'landlord' ? 'b.landlord_id' : 'b.tenant_id';
     const counterpart = side === 'landlord' ? 'b.tenant_id' : 'b.landlord_id';
     const params = [userId];
     let statusFilter = '';
+    if (group === 'history') statusFilter = "AND b.status IN ('cancelled','completed')";
+    if (group === 'open') statusFilter = "AND b.status IN ('pending','active')";
     if (status) {
       params.push(status);
       statusFilter = `AND b.status = $${params.length}`;
     }
     params.push(limit, offset);
     const { rows } = await this.database.query(
-      `SELECT b.id, b.status, b.rental_type, b.start_at, b.end_at, b.returned_at, b.expires_at,
+      `SELECT b.id, b.status, b.rental_type, b.start_at, b.end_at, b.handed_over_at, b.returned_at, b.expires_at,
               b.rental_amount, b.accessories_amount, b.total_amount, b.deposit_amount, b.currency, b.created_at,
               v.id AS vehicle_id, v.brand, v.model, v.title_ua, v.title_en,
               (SELECT url FROM vehicle_photos p WHERE p.vehicle_id = v.id ORDER BY p.is_cover DESC, p.sort_order, p.id LIMIT 1) AS cover_url,
               cu.id AS counterpart_id, cu.full_name AS counterpart_name,
+              (SELECT body FROM booking_messages WHERE booking_id=b.id ORDER BY id DESC LIMIT 1) AS last_message,
               COUNT(*) OVER() AS total
          FROM bookings b
          JOIN vehicles v ON v.id = b.vehicle_id
@@ -153,8 +157,8 @@ class PgBookingRepository {
     return this.database.transaction(
       async (c) => {
         const { rows } = await c.query(
-          `UPDATE bookings SET status = 'active' WHERE id = $1 AND status = 'pending' AND expires_at > now() RETURNING id`,
-          [id]
+          `UPDATE bookings SET status = 'active' WHERE id = $1 AND landlord_id=$2 AND status = 'pending' AND expires_at > now() AND end_at>now() RETURNING id`,
+          [id,actorId]
         );
         return rows.length > 0;
       },
@@ -167,7 +171,7 @@ class PgBookingRepository {
       async (c) => {
         const { rows } = await c.query(
           `UPDATE bookings SET status = 'cancelled', cancelled_by = $2, cancel_reason = $3, cancelled_at = now()
-            WHERE id = $1 AND status IN ('pending', 'active') RETURNING id`,
+            WHERE id = $1 AND status IN ('pending', 'active') AND handed_over_at IS NULL RETURNING id`,
           [id, actorId, reason]
         );
         if (rows.length === 0) return false;
@@ -184,13 +188,24 @@ class PgBookingRepository {
     );
   }
 
+  async handover(id, actorId) {
+    const {rowCount} = await this.database.query(
+      `UPDATE bookings b SET handed_over_at=now()
+         FROM vehicles v WHERE b.id=$1 AND b.landlord_id=$2 AND b.vehicle_id=v.id AND v.owner_id=$2
+           AND NOT v.is_blocked AND v.status NOT IN ('retired','maintenance')
+           AND b.status='active' AND b.handed_over_at IS NULL AND b.start_at<=now() AND b.end_at>now()
+           AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id=b.tenant_id AND (u.is_blacklisted OR u.deleted_at IS NOT NULL))
+         RETURNING b.id`,[id,actorId]);
+    return rowCount===1;
+  }
+
   async complete(id, actorId) {
     return this.database.transaction(
       async (c) => {
         const { rows } = await c.query(
           `UPDATE bookings SET status = 'completed', returned_at = now()
-            WHERE id = $1 AND status = 'active' AND start_at <= now() RETURNING id`,
-          [id]
+            WHERE id = $1 AND landlord_id=$2 AND status = 'active' AND handed_over_at IS NOT NULL RETURNING id`,
+          [id,actorId]
         );
         return rows.length > 0;
       },
@@ -203,7 +218,7 @@ class PgBookingRepository {
       async (c) => {
         const { rows } = await c.query(
           `UPDATE bookings SET end_at = $2, rental_amount = $3, accessories_amount = $4
-            WHERE id = $1 AND status = 'active' RETURNING id`,
+            WHERE id = $1 AND status = 'active' AND end_at < $2 AND end_at > now() RETURNING id`,
           [id, endAt, rentalAmount, accessoriesAmount]
         );
         if (rows.length === 0) return false;
@@ -222,8 +237,9 @@ class PgBookingRepository {
   async expirePending() {
     return this.database.transaction(async (c) => {
       const { rows } = await c.query(
-        `UPDATE bookings SET status = 'cancelled', cancelled_at = now(), cancel_reason = 'Не підтверджено вчасно'
-          WHERE status = 'pending' AND expires_at < now() RETURNING id`
+        `UPDATE bookings SET status = 'cancelled', cancelled_at = now(), cancel_reason = 'Час підтвердження або видачі минув'
+          WHERE (status = 'pending' AND expires_at < now())
+             OR (status IN ('pending','active') AND end_at<=now() AND handed_over_at IS NULL) RETURNING id`
       );
       if (rows.length) {
         await c.query(`UPDATE deposits SET status = 'expired' WHERE booking_id = ANY($1) AND status = 'pending'`, [rows.map((r) => r.id)]);

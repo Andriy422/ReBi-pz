@@ -4,7 +4,7 @@ const nodemailer = require('nodemailer');
 const T = {
   uk: {
     created: (b) => ({
-      tenant: [`Заявку на ${b.brand} ${b.model} створено`, `Ваша заявка №${b.id} очікує підтвердження орендодавця.\nПеріод: ${fmt(b.startAt)} – ${fmt(b.endAt)}.\nСума: ${b.totalAmount} ${b.currency}, застава: ${b.depositAmount} ${b.currency}.`],
+      tenant: [`Заявку на ${b.brand} ${b.model} створено`, `Ваша заявка №${b.id} очікує підтвердження орендодавця.\nПеріод: ${fmt(b.startAt)} – ${fmt(b.endAt)}.\nСума: ${b.totalAmount} ${b.currency}.`],
       landlord: [`Нова заявка на ${b.brand} ${b.model}`, `Надійшла заявка №${b.id}.\nПеріод: ${fmt(b.startAt)} – ${fmt(b.endAt)}.\nПідтвердьте її в кабінеті орендодавця до ${fmt(b.expiresAt)}.`],
     }),
     confirmed: (b) => [`Бронювання №${b.id} підтверджено`, `Орендодавець підтвердив бронювання ${b.brand} ${b.model}.\nПеріод: ${fmt(b.startAt)} – ${fmt(b.endAt)}.\nМісце отримання: ${b.pickupName}, ${b.pickupAddress}.`],
@@ -12,7 +12,7 @@ const T = {
   },
   en: {
     created: (b) => ({
-      tenant: [`Request for ${b.brand} ${b.model} created`, `Your request #${b.id} is waiting for the owner's confirmation.\nPeriod: ${fmt(b.startAt)} – ${fmt(b.endAt)}.\nTotal: ${b.totalAmount} ${b.currency}, deposit: ${b.depositAmount} ${b.currency}.`],
+      tenant: [`Request for ${b.brand} ${b.model} created`, `Your request #${b.id} is waiting for the owner's confirmation.\nPeriod: ${fmt(b.startAt)} – ${fmt(b.endAt)}.\nTotal: ${b.totalAmount} ${b.currency}.`],
       landlord: [`New request for ${b.brand} ${b.model}`, `Request #${b.id} received.\nPeriod: ${fmt(b.startAt)} – ${fmt(b.endAt)}.\nPlease confirm it before ${fmt(b.expiresAt)}.`],
     }),
     confirmed: (b) => [`Booking #${b.id} confirmed`, `The owner confirmed your booking of ${b.brand} ${b.model}.\nPeriod: ${fmt(b.startAt)} – ${fmt(b.endAt)}.\nPickup: ${b.pickupName}, ${b.pickupAddress}.`],
@@ -20,7 +20,7 @@ const T = {
   },
 };
 
-const fmt = (d) => new Date(d).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+const fmt = (d) => new Date(d).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv', dateStyle: 'short', timeStyle: 'short' }) + ' (Kyiv)';
 const dict = (lang) => T[lang] || T.uk;
 
 class EmailNotifier {
@@ -33,7 +33,7 @@ class EmailNotifier {
   async _send(to, lang, [subject, text]) {
     if (!to) return;
     if (!this.transport) {
-      this.logger.info({ to, subject }, 'email (SMTP не налаштовано, лише лог)');
+      this.logger.info({}, 'email (SMTP не налаштовано, лише лог)');
       return;
     }
     await this.transport.sendMail({ from: this.from, to, subject, text });
@@ -41,7 +41,13 @@ class EmailNotifier {
 
   // Помилки пошти не повинні ламати бізнес-операцію
   _safe(promise) {
-    promise.catch((err) => this.logger.error({ err }, 'не вдалося надіслати email'));
+    promise.catch((err) => this.logger.error({ code: err.code }, 'не вдалося надіслати email'));
+  }
+
+  reminder({ email, preferred_lang: lang, id, end_at: end }) {
+    return this._send(email, lang, lang === 'en'
+      ? [`Rental #${id} ends soon`, `Please return your vehicle by ${fmt(end)}.`]
+      : [`Оренда №${id} скоро завершується`, `Поверніть транспорт до ${fmt(end)} або продовжте оренду у своєму кабінеті.`]);
   }
 
   bookingCreated(b) {

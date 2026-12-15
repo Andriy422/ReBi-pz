@@ -15,7 +15,7 @@ class PgReferenceRepository {
       cityFilter = `AND city = $${params.length}`;
     }
     const { rows } = await this.database.query(
-      `SELECT id, name, address, city, latitude, longitude, working_hours
+      `SELECT id, owner_id, name, address, city, district, latitude, longitude, working_hours
          FROM rental_stations WHERE is_active ${cityFilter} ORDER BY id`,
       params
     );

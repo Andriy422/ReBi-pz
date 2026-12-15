@@ -1,49 +1,53 @@
-import { useState } from 'react'
+import { t } from '../../language'
 import { useNavigate } from 'react-router-dom'
+import { defaultDistrict } from '../../domain/catalog/location'
+import DistrictSelect from './DistrictSelect'
+import { defaultBookingWindow } from '../utils/datetime'
 import Button from './Button'
 import './Hero.css'
 
 export default function Hero() {
   const navigate = useNavigate()
-  const [type, setType] = useState('bike')
-
-  const handleSubmit = (e) => {
+  function search(e) {
     e.preventDefault()
-    navigate(`/catalog?type=${type}`)
+    navigate('/catalog?' + new URLSearchParams(new FormData(e.currentTarget)))
   }
-
   return (
     <section className="hero">
       <h1 className="hero__title">
-        Електротранспорт для твоїх пригод <span>у Львові</span>
+        {t('Оренда транспорту від власників ', 'Rent directly from owners ')}
+        <span>{t('у Львові', 'in Lviv')}</span>
       </h1>
       <p className="hero__subtitle">
-        Орендуй електровелосипед, електросамокат або електромопед — швидко, зручно, вигідно.
+        {t(
+          'Орендуй електровелосипед чи мопед у людей поруч або запропонуй свій транспорт для оренди.',
+          'Rent an e-bike or moped from someone nearby, or list your own vehicle.',
+        )}
       </p>
-
-      <form className="search" onSubmit={handleSubmit}>
+      <div className="hero-links">
+        <Button to="/catalog">{t('Переглянути оголошення', 'Browse listings')}</Button>
+        <Button to="/list" variant="secondary-dark">
+          {t('Здати свій транспорт', 'List my vehicle')}
+        </Button>
+      </div>
+      <form className="search" onSubmit={search}>
         <label className="search__field">
-          <span>Що орендувати?</span>
-          <select value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="bike">Велосипед</option>
-            <option value="moped">Мопед</option>
-            <option value="scooter">Самокат</option>
+          <span>{t('Що орендувати?', 'Vehicle type')}</span>
+          <select name="type">
+            <option value="">{t('Усі моделі', 'All models')}</option>
+            <option value="bike">{t('Велосипед', 'Bike')}</option>
+            <option value="moped">{t('Мопед', 'Moped')}</option>
           </select>
         </label>
         <label className="search__field">
-          <span>Дата та час</span>
-          <input type="datetime-local" />
+          <span>{t('Початок', 'Pick-up time')}</span>
+          <input type="datetime-local" name="start" defaultValue={defaultBookingWindow().start} required />
         </label>
         <label className="search__field">
-          <span>Локація</span>
-          <select defaultValue="">
-            <option value="" disabled>
-              Оберіть локацію
-            </option>
-            <option>Центр</option>
-          </select>
+          <span>{t('Локація', 'Location')}</span>
+          <DistrictSelect defaultValue={defaultDistrict} />
         </label>
-        <Button type="submit">Знайти</Button>
+        <Button type="submit">{t('Знайти', 'Search')}</Button>
       </form>
     </section>
   )

@@ -19,7 +19,9 @@ class GetBooking {
   }
 
   async execute({ user, id }) {
-    return (await loadParticipantBooking(this.bookingRepository, user, id)).booking;
+    const {booking,isTenant,isLandlord} = await loadParticipantBooking(this.bookingRepository,user,id);
+    const messages = isTenant || isLandlord ? await this.bookingRepository.messages(id,user.id) : [];
+    return {...booking,messages};
   }
 }
 
@@ -28,9 +30,9 @@ class ListMyBookings {
     this.bookingRepository = bookingRepository;
   }
 
-  async execute({ user, side, status, page, limit }) {
+  async execute({ user, side, status, group, page, limit }) {
     const { items, total } = await this.bookingRepository.listForUser(user.id, side, {
-      status,
+      status, group,
       limit,
       offset: (page - 1) * limit,
     });
@@ -50,7 +52,7 @@ class ConfirmBooking {
       throw conflict('Бронювання вже не очікує підтвердження (прострочене або змінило статус)');
     }
     const updated = await this.bookingRepository.findById(id);
-    this.notifier.bookingConfirmed(updated);
+    this.notifier?.bookingConfirmed(updated);
     return updated;
   }
 }
@@ -65,16 +67,28 @@ class CancelBooking {
     if (!['pending', 'active'].includes(booking.status)) throw conflict('Це бронювання вже не можна скасувати');
 
     const onlyTenant = isTenant && !isAdmin && booking.landlordId !== user.id;
-    if (onlyTenant && booking.status === 'active' && booking.startAt <= new Date()) {
-      throw conflict('Оренда вже розпочалась, завершіть її замість скасування');
-    }
+    if (booking.handedOverAt) throw conflict('Транспорт уже видано. Власник має підтвердити повернення.');
     const finalReason = (reason || '').trim() || (onlyTenant ? 'Скасовано орендарем' : '');
     if (finalReason.length < 3) throw badRequest('Вкажіть причину скасування');
 
     if (!(await this.bookingRepository.cancel(id, user.id, finalReason))) throw conflict('Бронювання вже змінило статус');
     const updated = await this.bookingRepository.findById(id);
-    this.notifier.bookingCancelled(updated, user.id);
+    this.notifier?.bookingCancelled(updated, user.id);
     return updated;
+  }
+}
+
+class HandOverBooking {
+  constructor({ bookingRepository }) {
+    this.bookingRepository = bookingRepository;
+  }
+  async execute({ user, id }) {
+    const {isLandlord} = await loadParticipantBooking(this.bookingRepository,user,id);
+    if (!isLandlord) throw forbidden('Передати транспорт може лише власник');
+    if (!(await this.bookingRepository.handover(id,user.id))) {
+      throw conflict('Передача можлива лише один раз у межах підтвердженого періоду оренди');
+    }
+    return this.bookingRepository.findById(id);
   }
 }
 
@@ -84,9 +98,10 @@ class CompleteBooking {
   }
 
   async execute({ user, id }) {
-    await loadParticipantBooking(this.bookingRepository, user, id);
+    const {isLandlord} = await loadParticipantBooking(this.bookingRepository,user,id);
+    if (!isLandlord) throw forbidden('Підтвердити повернення може лише власник');
     if (!(await this.bookingRepository.complete(id, user.id))) {
-      throw conflict('Завершити можна лише активну оренду, що вже розпочалась');
+      throw conflict('Спершу позначте фактичну передачу транспорту');
     }
     return this.bookingRepository.findById(id);
   }
@@ -187,4 +202,4 @@ class ExpirePendingBookings {
   }
 }
 
-module.exports = { GetBooking, ListMyBookings, ConfirmBooking, CancelBooking, CompleteBooking, ExtendBooking, ManageDeposit, CreateReview, ExpirePendingBookings };
+module.exports = { HandOverBooking, GetBooking, ListMyBookings, ConfirmBooking, CancelBooking, CompleteBooking, ExtendBooking, ManageDeposit, CreateReview, ExpirePendingBookings };

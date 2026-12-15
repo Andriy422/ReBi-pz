@@ -1,3 +1,13 @@
+.nav-bar {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  background: var(--white);
+  box-shadow: 0 1px 0 #28130512;
+}
+.nav-bar--dark {
+  background: var(--text);
+}
 .header {
   position: relative;
   display: flex;
@@ -69,6 +79,8 @@
   .header__menu {
     position: absolute;
     top: 100%;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
     right: 0;
     left: 0;
     z-index: 50;
@@ -105,3 +117,52 @@
     color: #bfb6af;
   }
 }
+.header__lang {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.header__lang option {
+  color: var(--text);
+}
+.user-menu {
+  position: relative;
+  z-index: 51;
+}
+.user-menu summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  max-width: 170px;
+  overflow-wrap: anywhere;
+}
+.user-menu > div {
+  display: grid;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: 210px;
+  background: white;
+  color: var(--text);
+  padding: 8px;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px #25150826;
+}
+.user-menu a {
+  padding: 10px;
+  border-radius: 10px;
+}
+.user-menu a:hover {
+  background: var(--primary-50);
+}
+@media (max-width: 900px) {
+  .user-menu > div {
+    position: static;
+    width: 100%;
+  }
+}
+.request-count{font-size:13px;font-weight:700;color:#b53f00}
+.header--dark .request-count{color:var(--primary-300)}
+@media(min-width:901px) and (max-width:1150px){.header__nav{gap:12px}.header{padding-inline:20px;gap:12px}.header__actions .btn{padding:10px}.user-menu summary{max-width:105px}}

@@ -8,7 +8,7 @@ const TYPE = { ebike: 'bike', emoped: 'moped' };
 function toModel(r) {
   return new VehicleModel({
     id: Number(r.id),
-    name: r.name,
+    name: r.name, brand: r.brand, model: r.model, bookingsCount: r.bookings_count, imageUrl: r.image_url,
     type: TYPE[r.type] ?? r.type,
     rangeKm: Number(r.range_km),
     maxSpeedKmh: Number(r.max_speed_kmh),
@@ -26,7 +26,8 @@ class PgVehicleModelRepository extends VehicleModelRepository {
 
   async findPopular(limit) {
     const { rows } = await this.database.query(
-      `SELECT v.id::int AS id,
+      `SELECT v.id::int AS id, v.brand, v.model,
+              (SELECT url FROM vehicle_photos WHERE vehicle_id=v.id ORDER BY is_cover DESC, sort_order,id LIMIT 1) AS image_url,
               COALESCE(v.title_ua, v.brand || ' ' || v.model) AS name,
               v.type::text AS type,
               o.range_km, o.max_speed_kmh, o.power_watts,
@@ -36,7 +37,7 @@ class PgVehicleModelRepository extends VehicleModelRepository {
          JOIN vehicle_options o ON o.vehicle_id = v.id
          JOIN vehicle_tariffs t ON t.vehicle_id = v.id AND t.price_day IS NOT NULL
          LEFT JOIN bookings b   ON b.vehicle_id = v.id AND b.status IN ('active', 'completed')
-        WHERE v.moderation_status = 'approved'
+        WHERE v.moderation_status IN ('approved','published')
           AND NOT v.is_blocked
           AND v.status <> 'retired'
         GROUP BY v.id, o.vehicle_id, t.vehicle_id

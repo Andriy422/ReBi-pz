@@ -11,6 +11,7 @@ class PgAdminRepository {
       `SELECT v.id, v.type, v.brand, v.model, v.year, v.title_ua, v.created_at,
               v.min_driver_age, v.requires_license, v.moderation_status,
               o.range_km, o.max_speed_kmh, o.max_payload_kg, o.power_watts,
+              ARRAY(SELECT url FROM vehicle_photos WHERE vehicle_id=v.id ORDER BY sort_order,id) AS photos,
               u.id AS owner_id, u.full_name AS owner_name, u.email AS owner_email,
               (SELECT COUNT(*) FROM vehicle_documents d WHERE d.vehicle_id = v.id) AS documents_count,
               (SELECT COUNT(*) FROM vehicle_photos p WHERE p.vehicle_id = v.id) AS photos_count,

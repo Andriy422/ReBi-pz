@@ -55,13 +55,13 @@ class CreateBooking {
       expiresAt: new Date(Date.now() + this.config.bookingConfirmTtlMin * 60_000),
       rentalAmount: quote.rentalAmount,
       accessoriesAmount: quote.accessoriesAmount,
-      depositAmount: quote.depositAmount,
+      depositAmount: 0,
       currency: quote.currency,
       accessoryItems: quote.accessoryItems,
     });
 
     const booking = await this.bookingRepository.findById(id);
-    this.notifier.bookingCreated(booking);
+    this.notifier?.bookingCreated(booking);
     return booking;
   }
 }

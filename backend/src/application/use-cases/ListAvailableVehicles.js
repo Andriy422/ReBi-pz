@@ -5,7 +5,8 @@ class ListAvailableVehicles {
   }
 
   async execute() {
-    return this.vehicleRepository.findAvailable();
+    const vehicles = await this.vehicleRepository.findAvailable();
+    return vehicles.filter(vehicle => !vehicle.status || vehicle.status === 'available');
   }
 }
 module.exports = { ListAvailableVehicles };

@@ -1,9 +1,6 @@
 .dark-hero {
-  min-height: 560px;
   color: var(--white);
-  background:
-    radial-gradient(600px 600px at 85% 30%, rgba(255, 107, 26, 0.35), transparent 70%),
-    var(--text);
+  background: radial-gradient(600px 600px at 85% 30%, rgba(255, 107, 26, 0.35), transparent 70%), var(--text);
 }
 
 .hero {
@@ -13,10 +10,14 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  align-items: center;
+  text-align: center;
 }
 
 .hero__title {
-  max-width: 660px;
+  max-width: 920px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   font-size: 58px;
   line-height: 1.1;
   font-weight: 700;
@@ -26,7 +27,8 @@
 }
 
 .hero__subtitle {
-  max-width: 560px;
+  max-width: 690px;
+  text-wrap: balance;
   font-size: 18px;
   color: #d9d1cb;
 }
@@ -37,7 +39,8 @@
   gap: var(--space-4);
   padding: 20px 24px;
   margin-top: 12px;
-  max-width: 900px;
+  width: 100%;
+  text-align: left;
   background: var(--white);
   color: var(--text);
   border-radius: var(--radius-lg);
@@ -68,7 +71,6 @@
   padding: 22px 48px;
 }
 
-
 @media (max-width: 768px) {
   .hero__title {
     font-size: 34px;
@@ -80,4 +82,18 @@
   .search .btn {
     padding: 14px 20px;
   }
+}
+.hero-links {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+@media (max-width: 768px) {
+  .hero-links {
+    width: 100%;
   }
+  .hero-links .btn {
+    flex-grow: 1;
+  }
+}

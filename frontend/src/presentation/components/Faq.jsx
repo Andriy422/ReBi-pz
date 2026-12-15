@@ -1,12 +1,37 @@
+import { t } from '../../language'
 import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import './Faq.css'
 
 const items = [
-  ['Які правила безпеки?', 'Їдьте в шоломі, дотримуйтесь правил дорожнього руху та не перевищуйте швидкість, зазначену в характеристиках транспорту.'],
-  ['Чи потрібна застава?', 'Так, застава блокується на картці й повертається після здачі транспорту без пошкоджень.'],
-  ['Що робити при поломці?', 'Зупиніться в безпечному місці й зверніться до підтримки 24/7, ми допоможемо.'],
-  ['Що робити при розрядці?', 'Напишіть у підтримку: підкажемо найближчу точку, де можна замінити акумулятор.'],
+  [
+    t('Які правила безпеки?', 'How do I ride safely?'),
+    t(
+      'Їдьте в шоломі, дотримуйтесь правил дорожнього руху та не перевищуйте швидкість, зазначену в характеристиках транспорту.',
+      'Wear a helmet, follow traffic rules and observe speed limits.',
+    ),
+  ],
+  [
+    t('Як перевірити доступність?', 'How can I check availability?'),
+    t(
+      'Виберіть час початку та тривалість у картці моделі. Ми перевіримо цей період перед бронюванням.',
+      'Select the start time and duration on the vehicle page. We check availability before booking.',
+    ),
+  ],
+  [
+    t('Що робити при поломці?', 'What if my ride breaks down?'),
+    t(
+      'Зупиніться в безпечному місці й зверніться до підтримки 24/7, ми допоможемо.',
+      'Stop in a safe place and contact support.',
+    ),
+  ],
+  [
+    t('Що робити при розрядці?', 'What if the battery runs out?'),
+    t(
+      'Напишіть у підтримку: підкажемо найближчу точку, де можна замінити акумулятор.',
+      'Ask support for the nearest station with a replacement battery.',
+    ),
+  ],
 ]
 
 // Весь блок FAQ — випадаючий: за замовчуванням згорнутий.
@@ -28,8 +53,10 @@ export default function Faq() {
         onClick={() => setPanel({ key, open: !open })}
       >
         <span>
-          <strong>Часті запитання</strong>
-          <small>Правила безпеки, застава, що робити при поломці</small>
+          <strong>{t('Часті запитання', 'Frequently asked questions')}</strong>
+          <small>
+            {t('Правила безпеки, доступність, що робити при поломці', 'Safety, availability and breakdowns')}
+          </small>
         </span>
         <span className="faq-toggle__icon">{open ? '−' : '+'}</span>
       </button>

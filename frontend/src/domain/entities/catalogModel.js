@@ -1,23 +1,22 @@
+import { t } from '../../language.js'
 // DOMAIN: сутність «Модель каталогу» (те, що фільтруємо й показуємо в каталозі).
 export const BatteryType = Object.freeze({ REMOVABLE: 'removable', FIXED: 'fixed' })
 
 export const batteryLabels = {
-  removable: 'З’ємний акумулятор',
-  fixed: 'Нез’ємний акумулятор',
+  removable: t('З’ємний акумулятор', 'Removable battery'),
+  fixed: t('Нез’ємний акумулятор', 'Fixed battery'),
 }
 
 export const optionLabels = {
-  rack: 'Багажник',
-  childSeat: 'Дитяче крісло',
-  secondBattery: 'Другий акумулятор',
-  helmet: 'Шолом у комплекті',
-  lock: 'Замок / трос',
+  rack: t('Багажник', 'Luggage rack'),
+  childSeat: t('Дитяче крісло', 'Child seat'),
+  secondBattery: t('Другий акумулятор', 'Second battery'),
 }
 
 export const rangeLabels = {
-  short: 'до 40 км',
-  mid: '40–70 км',
-  long: '70+ км',
+  short: t('до 40 км', 'under 40 km'),
+  mid: t('40–70 км', '40–70 km'),
+  long: t('понад 70 км', 'over 70 km'),
 }
 
 export function createCatalogModel({
@@ -38,6 +37,16 @@ export function createCatalogModel({
   pricePerHour,
   popularity = 0,
   available = true,
+  description,
+  stationId,
+  station,
+  inRental,
+  ownerId,
+  owner,
+  requiresLicense,
+  photos = [],
+  frames = [],
+  busy = [],
 }) {
   return Object.freeze({
     id,
@@ -57,5 +66,15 @@ export function createCatalogModel({
     pricePerHour,
     popularity,
     available,
+    description,
+    stationId,
+    station,
+    inRental,
+  ownerId,
+    owner,
+    requiresLicense,
+    photos,
+    frames,
+    busy,
   })
 }

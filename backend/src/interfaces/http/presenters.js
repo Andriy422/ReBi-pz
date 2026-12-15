@@ -61,11 +61,13 @@ function bookingDto(b, viewer) {
   return {
     id: b.id,
     status: b.status,
+    messages: b.messages,
     myRole: isTenant ? 'tenant' : isLandlord ? 'landlord' : 'admin',
     rentalType: b.rentalType,
     vehicle: { id: b.vehicleId, type: b.vehicleType, brand: b.brand, model: b.model, title: pickTitle(b, 'uk') },
     startAt: b.startAt,
     endAt: b.endAt,
+    handedOverAt: b.handedOverAt,
     returnedAt: b.returnedAt,
     expiresAt: b.status === 'pending' ? b.expiresAt : null,
     pickupStation: { id: b.pickupStationId, name: b.pickupName, address: b.pickupAddress, lat: b.pickupLat, lng: b.pickupLng },
@@ -82,11 +84,11 @@ function bookingDto(b, viewer) {
     tenant: party('tenant', 'tenantId'),
     landlord: party('landlord', 'landlordId'),
     cancel: b.status === 'cancelled' ? { reason: b.cancelReason, cancelledBy: b.cancelledBy, cancelledAt: b.cancelledAt } : null,
-    myReviewLeft: b.reviews.some((r) => r.authorId === viewer.id),
+
     createdAt: b.createdAt,
   };
 }
 
-const userDto = (u) => ({ id: u.id, email: u.email, fullName: u.fullName, phone: u.phone, role: u.role, preferredLang: u.preferredLang });
+const userDto = (u) => ({ id: u.id, email: u.email, fullName: u.fullName, phone: u.phone, emailNotifications: u.emailNotifications, avatarUrl: u.avatarUrl, role: u.role, preferredLang: u.preferredLang });
 
 module.exports = { catalogItemDto, vehicleCardDto, bookingDto, userDto, pickTitle };

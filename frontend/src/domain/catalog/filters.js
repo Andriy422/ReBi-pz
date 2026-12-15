@@ -1,7 +1,8 @@
+import { t } from '../../language.js'
 // DOMAIN: чиста логіка фільтрації, сортування та «чипів» каталогу.
 // Не залежить від React і від того, звідки прийшли дані (мок чи API).
-import { vehicleTypeLabel } from '../entities/vehicle'
-import { batteryLabels, optionLabels, rangeLabels } from '../entities/catalogModel'
+import { vehicleTypeLabel } from '../entities/vehicle.js'
+import { batteryLabels, optionLabels, rangeLabels } from '../entities/catalogModel.js'
 
 export const SPEED_RANGE = { min: 10, max: 60, step: 5 } // км/год
 export const POWER_RANGE = { min: 0, max: 3000, step: 50 } // Вт
@@ -24,10 +25,11 @@ export const defaultFilters = Object.freeze({
 })
 
 export const sortOptions = [
-  { value: 'popular', label: 'Популярні' },
-  { value: 'priceAsc', label: 'Спершу дешевші' },
-  { value: 'priceDesc', label: 'Спершу дорожчі' },
-  { value: 'rangeDesc', label: 'Більший запас ходу' },
+  {value:'newest',label:t('Спершу нові','Newest first')},
+  { value: 'popular', label: t('Популярні', 'Popular') },
+  { value: 'priceAsc', label: t('Спершу дешевші', 'Lowest price') },
+  { value: 'priceDesc', label: t('Спершу дорожчі', 'Highest price') },
+  { value: 'rangeDesc', label: t('Більший запас ходу', 'Longest range') },
 ]
 
 export function getRangeBucket(rangeKm) {
@@ -63,6 +65,7 @@ export function applyFilters(models, f) {
 export function sortModels(models, sort) {
   const list = [...models]
   switch (sort) {
+    case 'newest':return list.sort((a,b)=>b.id-a.id)
     case 'priceAsc':
       return list.sort((a, b) => a.pricePerDay - b.pricePerDay)
     case 'priceDesc':
@@ -88,7 +91,7 @@ export function activeFilterChips(f) {
   f.options.forEach((o) => chips.push({ id: `option:${o}`, label: optionLabels[o] }))
   if (f.driverAge !== null) chips.push({ id: 'age', label: `вік від ${f.driverAge}` })
   if (!isFull(f.price, PRICE_RANGE)) chips.push({ id: 'price', label: `${f.price[0]}–${f.price[1]} грн` })
-  if (f.onlyAvailable) chips.push({ id: 'available', label: 'Лише вільні' })
+  if (f.onlyAvailable) chips.push({ id: 'available', label: t('Лише вільні', 'Available only') })
   return chips
 }
 

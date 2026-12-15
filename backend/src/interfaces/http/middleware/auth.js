@@ -5,8 +5,9 @@ const { AppError, unauthorized, forbidden } = require('../../../domain/errors');
 function authenticate({ tokenService, userRepository }) {
   return async (req, res, next) => {
     try {
-      const [scheme, token] = (req.headers.authorization || '').split(' ');
-      if (scheme !== 'Bearer' || !token) throw unauthorized();
+      const header = req.headers.authorization;
+      const token = header ? /^Bearer (\S+)$/.exec(header)?.[1] : req.cookies?.rebi_session;
+      if (!token) throw unauthorized();
 
       let payload;
       try {

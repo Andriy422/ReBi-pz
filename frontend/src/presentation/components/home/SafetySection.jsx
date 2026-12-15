@@ -1,19 +1,36 @@
+import { t } from '../../../language'
 import Icon from '../Icon'
 import './HomeSections.css'
 
 const items = [
-  ['pin', 'GPS-трекер', 'Відстеження місцезнаходження та пробігу в адмінці'],
-  ['lock', 'Застава', 'Блокується на картці й повертається після здачі транспорту'],
-  ['doc', 'Договір оренди', 'Електронний договір із умовами та відповідальністю клієнта'],
-  ['shield', 'Чорний список', 'Блокування порушників і фото-фіксація стану при видачі'],
+  [
+    'pin',
+    t('Станції видачі', 'Pick-up stations'),
+    t('Оберіть станцію на карті та побудуйте маршрут', 'Select a station on the map and get directions'),
+  ],
+  [
+    'lock',
+    t('Особистий кабінет', 'My account'),
+    t('Керуйте своїми заявками після входу через Google', 'Sign in with Google to manage your requests'),
+  ],
+  [
+    'doc',
+    t('Деталі оренди', 'Rental details'),
+    t('Час, адреси й вартість в одному місці', 'Time, addresses and cost in one place'),
+  ],
+  [
+    'shield',
+    t('Модерація', 'Moderation'),
+    t('Перевірка документів і фото нових оголошень', 'We check photos and documents for new listings'),
+  ],
 ]
 
 export default function SafetySection() {
   return (
     <section id="safety" className="section">
       <header className="section__head">
-        <h2>Захист транспорту</h2>
-        <p>Як ми протидіємо крадіжкам та умисним поломкам</p>
+        <h2>{t('Захист транспорту', 'Vehicle protection')}</h2>
+        <p>{t('Як ми протидіємо крадіжкам та умисним поломкам', 'How we help prevent theft and damage')}</p>
       </header>
       <div className="hs-grid">
         {items.map(([icon, title, text]) => (

@@ -14,8 +14,6 @@ class ModerationUseCases {
   async approve({ admin, id }) {
     const v = await this.adminRepository.getVehicleForModeration(id);
     if (!v) throw notFound('Транспорт не знайдено');
-    if (v.documentsCount === 0) throw conflict('Не можна схвалити без документів (техпаспорт або чек)');
-    if (v.photosCount === 0) throw conflict('Не можна схвалити без фото');
     if (!(await this.adminRepository.approve(id, admin.id))) throw conflict('Оголошення вже схвалене');
     return { id, moderationStatus: 'approved' };
   }

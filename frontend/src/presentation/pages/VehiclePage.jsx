@@ -1,6 +1,11 @@
-import { Link, useParams } from 'react-router-dom'
+import { t } from '../../language'
+import { Link, useParams, useLocation } from 'react-router-dom'
 import PageLayout from '../components/PageLayout'
 import Button from '../components/Button'
+import { useAuth } from '../hooks/useAuth'
+import { useCatalog } from '../hooks/useCatalog'
+import { formatDateTime } from '../utils/datetime'
+import { OwnerReservations } from '../components/account/Reservations'
 import Gallery from '../components/vehicle/Gallery'
 import SpecsCard from '../components/vehicle/SpecsCard'
 import BookingForm from '../components/vehicle/BookingForm'
@@ -9,6 +14,9 @@ import { vehicleTypeLabel } from '../../domain/entities/vehicle'
 import './VehiclePage.css'
 
 export default function VehiclePage() {
+  const { user } = useAuth()
+  const { search } = useLocation()
+  const { models } = useCatalog()
   const { id } = useParams()
   const { model, loading, error } = useCatalogItem(id)
 
@@ -16,37 +24,99 @@ export default function VehiclePage() {
     <PageLayout>
       <div className="vehicle">
         <nav className="vehicle__crumbs">
-          <Link to="/catalog">Каталог</Link> / <span>{model ? model.name : '…'}</span>
+          <Link to={'/catalog' + search}>{t('Каталог', 'Catalog')}</Link> / <span>{model ? model.name : '…'}</span>
         </nav>
 
-        {loading && <p className="vehicle__note">Завантаження…</p>}
-        {error && <p className="vehicle__note vehicle__note--error">Не вдалося завантажити модель</p>}
+        {loading && <p className="vehicle__note">{t('Завантаження…', 'Loading…')}</p>}
+        {error && (
+          <p className="vehicle__note vehicle__note--error">
+            {t('Не вдалося завантажити модель', 'Unable to load vehicle')}
+          </p>
+        )}
 
         {!loading && !error && !model && (
           <div className="vehicle__empty">
-            <h1>Модель не знайдено</h1>
-            <Button to="/catalog">До каталогу</Button>
+            <h1>{t('Модель не знайдено', 'Vehicle not found')}</h1>
+            <Button to="/catalog">{t('До каталогу', 'Browse vehicles')}</Button>
           </div>
         )}
 
         {model && (
           <>
             <div className="vehicle__grid">
-              <Gallery title={model.name} />
+              <div className="stack">
+                <Gallery key={model.id} model={model} />
+                {model.description && <p>{model.description}</p>}
+                <p>
+                  {model.station} · {model.owner || t('Орендодавець', 'Owner')}
+                </p>
+                {model.busy.length > 0 && (
+                  <details>
+                    <summary>{t('Зайняті дати', 'Booked dates')}</summary>
+                    {model.busy.map(([a, b]) => (
+                      <p key={a}>
+                        {formatDateTime(a)} — {formatDateTime(b)}
+                      </p>
+                    ))}
+                  </details>
+                )}
+              </div>
 
               <div className="vehicle__info">
                 <span className="vehicle__type">{vehicleTypeLabel[model.type]}</span>
                 <h1>{model.name}</h1>
-                <p className="vehicle__price">від {model.pricePerDay} грн/день</p>
+                <p className="vehicle__price">
+                  {t('від ', 'from ')}
+                  {model.pricePerDay}
+                  {t(' грн/день', ' UAH/day')}
+                </p>
+                {user?.id !== model.ownerId && model.inRental && (
+                  <strong>
+                    {t(
+                      'Зараз в оренді · оберіть наступний вільний час',
+                      'Currently on rent · select a later period',
+                    )}
+                  </strong>
+                )}
                 <SpecsCard model={model} />
-                <BookingForm model={model} />
+                {!!user && model.ownerId === user.id ? (
+                  <div className="panel">
+                    <strong>{t('Це ваше оголошення', 'This is your listing')}</strong>
+                    <OwnerReservations id={model.id} />
+                    <Button variant="secondary" to="/account?tab=fleet">
+                      {t('Керувати транспортом', 'Manage vehicles')}
+                    </Button>
+                  </div>
+                ) : (
+                  <BookingForm key={model.id} model={model} />
+                )}
               </div>
             </div>
 
             <section className="vehicle__req">
-              <h2>Вимоги до водія</h2>
-              <p>Для цієї моделі: вік від {model.minAge} років.</p>
-              <p>Електровелосипед — від 14 років · Електромопед — від 16 років · До 60 Вт посвідчення водія не потрібне.</p>
+              <h2>{t('Вимоги до водія', 'Rider requirements')}</h2>
+              <p>
+                {t('Для цієї моделі: вік від ', 'Minimum age for this model ')}
+                {model.minAge}
+                {t(' років.', ' years.')}
+              </p>
+              {model.requiresLicense && (
+                <p>{t('Для цієї моделі потрібне посвідчення водія.', 'This model requires a driving license.')}</p>
+              )}
+            </section>
+            <section className="panel">
+              <h2>{t('Схожі моделі', 'Similar vehicles')}</h2>
+              <div className="tools">
+                {models
+                  .filter((m) => m.id !== model.id && m.type === model.type)
+                  .slice(0, 3)
+                  .map((m) => (
+                    <Link key={m.id} to={'/catalog/' + m.id + search}>
+                      {m.name} · {m.pricePerDay}
+                      {t(' грн/день ↗', ' UAH/day ↗')}
+                    </Link>
+                  ))}
+              </div>
             </section>
           </>
         )}

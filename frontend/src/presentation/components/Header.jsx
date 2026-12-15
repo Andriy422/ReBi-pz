@@ -1,75 +1,137 @@
+import { t } from '../../language'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { language, changeLanguage } from '../../language'
 import Button from './Button'
 import { useAuth } from '../hooks/useAuth'
+import { useApi } from '../hooks/useApi'
 import { useAuthModal } from '../hooks/useAuthModal'
 import './Header.css'
 
 const links = [
-  { label: 'Каталог', to: '/catalog' },
-  { label: 'Карта', to: '/#map' },
-  { label: 'Про нас', to: '/#about' },
-  { label: 'Блог', to: '/blog' },
-  { label: 'Контакти', to: '/#contacts' },
+  { label: t('Каталог', 'Catalog'), to: '/catalog' },
+  { label: t('Карта', 'Map'), to: '/#map' },
+
+  { label: t('Блог', 'Blog'), to: '/blog' },
+  { label: t('Контакти', 'Contacts'), to: '/#contacts' },
 ]
 
 export default function Header({ dark = false }) {
   const { user } = useAuth()
+  const requests = useApi(user?.role === 'landlord' ? 'landlord/bookings?status=pending&limit=1' : null, 0, 30000)
   const { openLogin } = useAuthModal()
   const [open, setOpen] = useState(false)
-  const close = () => setOpen(false)
+  const close = (event) => {
+    setOpen(false)
+    const menu = event?.currentTarget?.closest('details')
+    if (menu) menu.open = false
+  }
   const secondary = dark ? 'secondary-dark' : 'secondary'
 
   return (
-    <header className={`header ${dark ? 'header--dark' : ''} ${open ? 'header--open' : ''}`}>
-      <Link to="/" className="header__logo" onClick={close}>
-        <span>Re</span>Bi
-      </Link>
+    <div className={dark ? 'nav-bar nav-bar--dark' : 'nav-bar'}>
+      <header className={`header ${dark ? 'header--dark' : ''} ${open ? 'header--open' : ''}`}>
+        <Link to="/" className="header__logo" onClick={close}>
+          <span>Re</span>Bi
+        </Link>
 
-      <button
-        type="button"
-        className="header__burger"
-        aria-label={open ? 'Закрити меню' : 'Відкрити меню'}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <span />
-        <span />
-        <span />
-      </button>
+        <button
+          type="button"
+          className="header__burger"
+          aria-label={open ? t('Закрити меню', 'Close menu') : t('Відкрити меню', 'Open menu')}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
 
-      <div className="header__menu">
-        <nav className="header__nav">
-          {links.map((l) => (
-            <Link key={l.label} to={l.to} onClick={close}>
-              {l.label}
-            </Link>
-          ))}
-        </nav>
+        <div className="header__menu">
+          <nav className="header__nav">
+            {links.map((l) => (
+              <Link key={l.label} to={l.to} onClick={close}>
+                {l.label}
+              </Link>
+            ))}
+          </nav>
 
-        <div className="header__actions">
-          <span className="header__lang">UA | EN</span>
-          {user ? (
-            <Button to="/account" variant={secondary} onClick={close}>
-              {user.name}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant={secondary}
-              onClick={() => {
-                close()
-                openLogin()
-              }}
+          <div className="header__actions">
+            {requests.data?.total > 0 && (
+              <Link className="request-count" onClick={close} to="/account?tab=requests">
+                {t('Заявки', 'Requests')} · {requests.data.total}
+              </Link>
+            )}
+            <select
+              className="header__lang"
+              aria-label={t('Мова / Language', 'Language')}
+              value={language}
+              onChange={(e) => changeLanguage(e.target.value)}
             >
-              Увійти
+              <option value="uk">UA</option>
+              <option value="en">EN</option>
+            </select>
+            {user ? (
+              <details
+                className="user-menu"
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') e.currentTarget.open = false
+                }}
+              >
+                <summary>
+                  {user.avatarUrl && (
+                    <img className="user-img" src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />
+                  )}
+                  {user.name.split(' ')[0]} ▾
+                </summary>
+                <div>
+                  <Link to="/account?tab=profile" onClick={close}>
+                    {t('Мій профіль', 'My profile')}
+                  </Link>
+                  <Link to="/account" onClick={close}>
+                    {t('Бронювання', 'Bookings')}
+                  </Link>
+                  <Link to="/account?tab=favorites" onClick={close}>
+                    {t('Обране', 'Favorites')}
+                  </Link>
+                  <Link to="/account?tab=settings" onClick={close}>
+                    {t('Налаштування', 'Settings')}
+                  </Link>
+                  {user.role === 'landlord' && (
+                    <>
+                      <Link to="/account?tab=requests" onClick={close}>
+                        {t('Вхідні заявки', 'Rental requests')}
+                      </Link>
+                      <Link to="/account?tab=fleet" onClick={close}>
+                        {t('Мій транспорт', 'My vehicles')}
+                      </Link>
+                    </>
+                  )}
+                  {user.role === 'admin' && (
+                    <Link to="/account?tab=queue" onClick={close}>
+                      {t('Модерація', 'Moderation')}
+                    </Link>
+                  )}
+                </div>
+              </details>
+            ) : (
+              <Button
+                type="button"
+                variant={secondary}
+                onClick={() => {
+                  close()
+                  openLogin()
+                }}
+              >
+                {t('Увійти', 'Sign in')}
+              </Button>
+            )}
+            <Button to={user?.role === 'admin' ? '/account?tab=queue' : '/list'} onClick={close}>
+              {user?.role === 'admin' ? t('Модерація', 'Moderation') : t('+ Здати транспорт', '+ List a vehicle')}
             </Button>
-          )}
-          <Button to="/catalog" onClick={close}>
-            Забронювати
-          </Button>
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </div>
   )
 }

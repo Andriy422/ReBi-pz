@@ -25,7 +25,7 @@ CREATE EXTENSION IF NOT EXISTS citext;      -- email без урахування
 CREATE TYPE user_role            AS ENUM ('tenant', 'landlord', 'admin');
 CREATE TYPE vehicle_type         AS ENUM ('ebike', 'emoped');
 CREATE TYPE vehicle_status       AS ENUM ('free', 'rented', 'booked', 'maintenance', 'retired');
-CREATE TYPE moderation_status    AS ENUM ('pending', 'approved', 'rejected');
+CREATE TYPE moderation_status    AS ENUM ('pending', 'approved', 'rejected', 'published');
 CREATE TYPE battery_type         AS ENUM ('removable', 'non_removable');
 CREATE TYPE vehicle_doc_type     AS ENUM ('registration', 'purchase_receipt', 'other');
 CREATE TYPE accessory_price_type AS ENUM ('per_booking', 'per_day');
@@ -76,6 +76,7 @@ CREATE TRIGGER trg_users_updated BEFORE UPDATE ON users
 -- 2. rental_stations
 -- ---------------------------------------------------------------
 CREATE TABLE rental_stations (
+  district      VARCHAR(32),
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   owner_id      BIGINT REFERENCES users(id) ON DELETE SET NULL,  -- NULL = станція платформи
   name          VARCHAR(150) NOT NULL,
@@ -304,6 +305,7 @@ CREATE TABLE bookings (
   status             booking_status NOT NULL DEFAULT 'pending',
   start_at           TIMESTAMPTZ NOT NULL,
   end_at             TIMESTAMPTZ NOT NULL,
+  handed_over_at     TIMESTAMPTZ,
   returned_at        TIMESTAMPTZ,
   expires_at         TIMESTAMPTZ,   -- дедлайн підтвердження/оплати для pending
   rental_amount      NUMERIC(10,2) NOT NULL CHECK (rental_amount >= 0),
@@ -333,6 +335,8 @@ CREATE TABLE bookings (
     tstzrange(start_at, end_at) WITH &&
   ) WHERE (status IN ('pending', 'active'))
 );
+CREATE UNIQUE INDEX one_outstanding_handover ON bookings(vehicle_id)
+  WHERE status='active' AND handed_over_at IS NOT NULL;
 CREATE INDEX idx_bookings_tenant    ON bookings (tenant_id, created_at DESC);
 CREATE INDEX idx_bookings_landlord  ON bookings (landlord_id, created_at DESC);
 CREATE INDEX idx_bookings_vehicle   ON bookings (vehicle_id, start_at);
@@ -359,7 +363,7 @@ BEGIN
 
   SELECT * INTO v FROM vehicles WHERE id = NEW.vehicle_id;
   IF NOT FOUND
-     OR v.moderation_status <> 'approved'
+     OR v.moderation_status NOT IN ('approved','published')
      OR v.is_blocked
      OR v.status IN ('maintenance', 'retired') THEN
     RAISE EXCEPTION 'Vehicle % is not available for booking', NEW.vehicle_id

@@ -128,7 +128,9 @@
   .filters {
     position: fixed;
     top: 0;
-    bottom: 0;
+    height: 100vh;
+    height: 100dvh;
+    overscroll-behavior: contain;
     left: 0;
     z-index: 100;
     width: min(340px, 90vw);
@@ -136,6 +138,16 @@
     border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
     transform: translateX(-105%);
     transition: transform 0.25s ease;
+  }
+  .filters > * {
+    flex-shrink: 0;
+  }
+  .filters__actions {
+    position: sticky;
+    bottom: -22px;
+    background: var(--white);
+    padding-bottom: 16px;
+    z-index: 3;
   }
   .filters.is-open {
     transform: none;

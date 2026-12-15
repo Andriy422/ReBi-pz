@@ -16,7 +16,7 @@ function parsePeriod({ startAt, endAt }, { maxRentalDays, now = new Date() }) {
 }
 
 function assertVehicleBookable(vehicle, userId) {
-  if (!vehicle || vehicle.moderationStatus !== 'approved' || vehicle.isBlocked || vehicle.ownerDeleted || vehicle.ownerBlacklisted) {
+  if (!vehicle || !['approved','published'].includes(vehicle.moderationStatus) || vehicle.isBlocked || vehicle.ownerDeleted || vehicle.ownerBlacklisted) {
     throw notFound('Транспорт не знайдено');
   }
   if (['maintenance', 'retired'].includes(vehicle.status)) throw conflict('Транспорт зараз недоступний для оренди');

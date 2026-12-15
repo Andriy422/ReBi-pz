@@ -16,7 +16,7 @@ function loadConfig(env = process.env) {
     databaseUrl: required('DATABASE_URL'),
     jwtSecret: required('JWT_SECRET'),
     jwtExpiresIn: env.JWT_EXPIRES_IN || '12h',
-    googleClientId: env.GOOGLE_CLIENT_ID || '',
+    googleClientId: env.GOOGLE_CLIENT_ID?.trim() || '',
     // Вхід без Google для локальної розробки. У production примусово вимкнено.
     devAuth: env.DEV_AUTH === 'true' && !isProd,
     corsOrigins: env.CORS_ORIGIN ? env.CORS_ORIGIN.split(',').map((s) => s.trim()) : null,

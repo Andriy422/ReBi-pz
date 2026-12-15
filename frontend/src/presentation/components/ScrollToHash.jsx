@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom'
 // Після переходу: прокручує до якоря (#catalog) або на початок сторінки.
 export default function ScrollToHash() {
   const { pathname, hash, key } = useLocation()
+  const scrollKey = pathname === '/catalog' ? pathname : key
 
   useEffect(() => {
     if (hash) {
@@ -14,7 +15,7 @@ export default function ScrollToHash() {
       }
     }
     window.scrollTo(0, 0)
-  }, [pathname, hash, key])
+  }, [hash, scrollKey])
 
   return null
 }

@@ -1,4 +1,10 @@
 services:
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:10259:1025"
+
   postgres:
     image: postgres:16-alpine
     container_name: rebi_postgres
@@ -34,7 +40,7 @@ services:
       DEV_AUTH: ${DEV_AUTH:-false}
       CORS_ORIGIN: ${CORS_ORIGIN:-}
       IOT_API_KEY: ${IOT_API_KEY:-}
-      SMTP_URL: ${SMTP_URL:-}
+      SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}
       MAIL_FROM: ${MAIL_FROM:-ReBi <no-reply@rebi.local>}
       LICENSE_POWER_THRESHOLD_W: ${LICENSE_POWER_THRESHOLD_W:-250}
       BOOKING_CONFIRM_TTL_MIN: ${BOOKING_CONFIRM_TTL_MIN:-120}
@@ -44,6 +50,8 @@ services:
     ports:
       - "5001:5000"   # хост-порт 5001, як у вашого колеги
     depends_on:
+      mailpit:
+        condition: service_started
       postgres:
         condition: service_healthy
 

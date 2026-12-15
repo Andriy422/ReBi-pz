@@ -1,34 +1,36 @@
+import { t } from '../../language'
 import { Link } from 'react-router-dom'
 import './Footer.css'
 
 const columns = [
   [
-    'Навігація',
+    t('Навігація', 'Explore'),
     [
-      ['Каталог', '/catalog'],
-      ['Карта', '/#map'],
-      ['Про нас', '/#about'],
+      [t('Каталог', 'Catalog'), '/catalog'],
+      [t('Карта', 'Map'), '/#map'],
+      [t('Про нас', 'About us'), '/#about'],
     ],
   ],
   [
-    'Підтримка',
+    t('Підтримка', 'Support'),
     [
-      ['Умови оренди', '/rental-terms'],
-      ['Питання та відповіді', '/#faq'],
-      ['Блог', '/blog'],
+      [t('Умови оренди', 'Rental terms'), '/rental-terms'],
+      [t('Питання та відповіді', 'FAQ'), '/#faq'],
+      [t('Блог', 'Blog'), '/blog'],
     ],
   ],
   [
-    'Документи',
+    t('Документи', 'Documents'),
     [
-      ['Договір оферти', '/legal/offer'],
-      ['Політика конфіденційності', '/legal/privacy'],
-      ['Правила користування', '/legal/rules'],
+      [t('Договір оферти', 'Rental agreement'), '/legal/offer'],
+      [t('Політика конфіденційності', 'Privacy policy'), '/legal/privacy'],
+      [t('Правила користування', 'Terms of use'), '/legal/rules'],
     ],
   ],
 ]
 
 export default function Footer() {
+  const { VITE_CONTACT_PHONE: phone, VITE_CONTACT_EMAIL: email, VITE_SOCIAL_URL: social } = import.meta.env
   return (
     <footer id="contacts" className="footer">
       <div className="footer__inner">
@@ -36,7 +38,24 @@ export default function Footer() {
           <div className="footer__logo">
             <span>Re</span>Bi
           </div>
-          <p>Більше ніж оренда — це свобода руху.</p>
+          <p>{t('Більше ніж оренда — це свобода руху.', 'More freedom to explore.')}</p>
+          {phone && (
+            <p>
+              <a href={'tel:' + phone}>{phone}</a>
+            </p>
+          )}
+          {email && (
+            <p>
+              <a href={'mailto:' + email}>{email}</a>
+            </p>
+          )}
+          {social?.startsWith('https://') && (
+            <p>
+              <a href={social} rel="noreferrer" target="_blank">
+                {t('Ми в соцмережах', 'Social media')} ↗
+              </a>
+            </p>
+          )}
         </div>
 
         {columns.map(([title, links]) => (
@@ -54,8 +73,8 @@ export default function Footer() {
       </div>
 
       <div className="footer__bottom">
-        <span>© 2026 ReBi. Всі права захищені.</span>
-        <span>м. Львів</span>
+        <span>{t('© 2026 ReBi. Всі права захищені.', '© 2026 ReBi. All rights reserved.')}</span>
+        <span>{t('м. Львів', 'Lviv')}</span>
       </div>
     </footer>
   )

@@ -16,9 +16,6 @@ const VEHICLE_FIELDS = {
   requiresLicense: 'requires_license',
   gpsDeviceId: 'gps_device_id',
 };
-// Зміна цих полів повертає оголошення на повторну модерацію
-const REMODERATION_VEHICLE_FIELDS = ['type', 'brand', 'model', 'year', 'minDriverAge', 'requiresLicense'];
-
 const OPTION_FIELDS = {
   rangeKm: 'range_km',
   maxSpeedKmh: 'max_speed_kmh',
@@ -37,6 +34,7 @@ const STATION_FIELDS = {
   name: 'name',
   address: 'address',
   city: 'city',
+  district: 'district',
   latitude: 'latitude',
   longitude: 'longitude',
   workingHours: 'working_hours',
@@ -61,10 +59,16 @@ class PgLandlordRepository {
       `SELECT v.id, v.type, v.brand, v.model, v.title_ua, v.title_en, v.status,
               v.moderation_status, v.moderation_comment, v.is_blocked, v.blocked_reason,
               v.current_station_id, v.created_at,
+              (SELECT COALESCE(json_agg(json_build_object(
+                'id',b.id,'status',b.status,'startAt',b.start_at,'endAt',b.end_at,'handedOverAt',b.handed_over_at,
+                'counterpartName',u.full_name,'totalAmount',b.total_amount)
+                ORDER BY b.handed_over_at DESC NULLS LAST,b.start_at),'[]')
+               FROM bookings b JOIN users u ON u.id=b.tenant_id
+               WHERE b.vehicle_id=v.id AND b.status IN ('pending','active')) AS reservations,
               CASE
                 WHEN v.status IN ('maintenance', 'retired') THEN v.status::text
                 WHEN EXISTS (SELECT 1 FROM bookings b WHERE b.vehicle_id = v.id AND b.status = 'active'
-                              AND now() <@ tstzrange(b.start_at, b.end_at)) THEN 'rented'
+                              AND b.handed_over_at IS NOT NULL) THEN 'rented'
                 WHEN EXISTS (SELECT 1 FROM bookings b WHERE b.vehicle_id = v.id
                               AND b.status IN ('pending', 'active') AND b.end_at > now()) THEN 'booked'
                 ELSE v.status::text
@@ -107,8 +111,8 @@ class PgLandlordRepository {
     return this.database.transaction(async (c) => {
       const v = await c.query(
         `INSERT INTO vehicles (owner_id, type, brand, model, year, title_ua, title_en, description_ua, description_en,
-                               current_station_id, min_driver_age, requires_license, gps_device_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+                               current_station_id, min_driver_age, requires_license, gps_device_id, moderation_status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'published') RETURNING id`,
         [
           ownerId, vehicle.type, vehicle.brand, vehicle.model, vehicle.year ?? null,
           vehicle.titleUa ?? null, vehicle.titleEn ?? null, vehicle.descriptionUa ?? null, vehicle.descriptionEn ?? null,
@@ -142,15 +146,12 @@ class PgLandlordRepository {
 
       const vSet = buildSet(VEHICLE_FIELDS, vehicle, 2);
       const oSet = buildSet(OPTION_FIELDS, options, 2);
-      const needsRemoderation =
-        REMODERATION_VEHICLE_FIELDS.some((k) => vehicle[k] !== undefined) || oSet.sets.length > 0;
-
-      const extra = needsRemoderation ? ["moderation_status = 'pending'", 'moderation_comment = NULL'] : [];
+      const extra = ["moderation_status = CASE WHEN moderation_status='rejected' THEN moderation_status ELSE 'published' END"];
       const allSets = [...vSet.sets, ...extra];
       if (allSets.length) await c.query(`UPDATE vehicles SET ${allSets.join(', ')} WHERE id = $1`, [id, ...vSet.values]);
       if (oSet.sets.length) await c.query(`UPDATE vehicle_options SET ${oSet.sets.join(', ')} WHERE vehicle_id = $1`, [id, ...oSet.values]);
       if (tariffs) await this._writeTariffs(c, id, tariffs);
-      return needsRemoderation;
+      return false;
     });
   }
 
@@ -178,7 +179,7 @@ class PgLandlordRepository {
     return rows.length > 0;
   }
 
-  async addPhotos(ownerId, id, urls) {
+  async addPhotos(ownerId, id, urls, frames = false) {
     return this.database.transaction(async (c) => {
       const own = await c.query('SELECT id FROM vehicles WHERE id = $1 AND owner_id = $2 FOR UPDATE', [id, ownerId]);
       if (!own.rows[0]) throw notFound('Транспорт не знайдено');
@@ -191,11 +192,11 @@ class PgLandlordRepository {
       const added = [];
       for (const url of urls) {
         order += 1;
-        const isCover = !hasCover;
+        const isCover = !frames && !hasCover;
         hasCover = true;
         const r = await c.query(
-          'INSERT INTO vehicle_photos (vehicle_id, url, sort_order, is_cover) VALUES ($1,$2,$3,$4) RETURNING id, url, is_cover',
-          [id, url, order, isCover]
+          'INSERT INTO vehicle_photos (vehicle_id, url, sort_order, is_cover, is_360) VALUES ($1,$2,$3,$4,$5) RETURNING id, url, is_cover',
+          [id, url, order, isCover, frames]
         );
         added.push(camelRow(r.rows[0]));
       }
@@ -240,8 +241,8 @@ class PgLandlordRepository {
   // ---- станції ----
   async listStations(ownerId) {
     const { rows } = await this.database.query(
-      `SELECT id, name, address, city, latitude, longitude, working_hours, is_active
-         FROM rental_stations WHERE owner_id = $1 ORDER BY id`,
+      `SELECT id, name, address, city, district, latitude, longitude, working_hours, is_active
+         FROM rental_stations WHERE owner_id IS NOT DISTINCT FROM $1 ORDER BY id`,
       [ownerId]
     );
     return camelRows(rows);
@@ -249,10 +250,10 @@ class PgLandlordRepository {
 
   async createStation(ownerId, s) {
     const { rows } = await this.database.query(
-      `INSERT INTO rental_stations (owner_id, name, address, city, latitude, longitude, working_hours)
-       VALUES ($1,$2,$3,$4,$5,$6,$7)
-       RETURNING id, name, address, city, latitude, longitude, working_hours, is_active`,
-      [ownerId, s.name, s.address, s.city ?? 'Lviv', s.latitude, s.longitude, s.workingHours ? JSON.stringify(s.workingHours) : null]
+      `INSERT INTO rental_stations (owner_id, name, address, city, latitude, longitude, working_hours, district)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING id, name, address, city, district, latitude, longitude, working_hours, is_active`,
+      [ownerId, s.name, s.address, s.city ?? 'Lviv', s.latitude, s.longitude, s.workingHours ? JSON.stringify(s.workingHours) : null, s.district ?? null]
     );
     return camelRow(rows[0]);
   }
@@ -263,8 +264,8 @@ class PgLandlordRepository {
     const { sets, values } = buildSet(STATION_FIELDS, patch, 3);
     if (sets.length === 0) throw badRequest('Немає полів для оновлення');
     const { rows } = await this.database.query(
-      `UPDATE rental_stations SET ${sets.join(', ')} WHERE id = $1 AND owner_id = $2
-       RETURNING id, name, address, city, latitude, longitude, working_hours, is_active`,
+      `UPDATE rental_stations SET ${sets.join(', ')} WHERE id = $1 AND owner_id IS NOT DISTINCT FROM $2
+       RETURNING id, name, address, city, district, latitude, longitude, working_hours, is_active`,
       [id, ownerId, ...values]
     );
     return rows[0] ? camelRow(rows[0]) : null;

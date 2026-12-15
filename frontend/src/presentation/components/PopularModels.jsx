@@ -1,37 +1,57 @@
+import { t } from '../../language'
 import Button from './Button'
 import { vehicleTypeLabel } from '../../domain/entities/vehicle'
-import { usePopularModels } from '../hooks/usePopularModels'
+import { useCatalog } from '../hooks/useCatalog'
+import VehicleArt from './VehicleArt'
 import './PopularModels.css'
 
 function ModelCard({ model }) {
   return (
     <article className="model-card">
-      <div className="model-card__photo">фото · {vehicleTypeLabel[model.type]}</div>
+      <div className="model-card__photo">
+        <VehicleArt model={model} />
+      </div>
       <span className="model-card__type">{vehicleTypeLabel[model.type]}</span>
       <h3 className="model-card__name">{model.name}</h3>
+      <small>{model.owner || t('Власник','Owner')} · {model.station}</small>
       <p className="model-card__specs">
-        Запас ходу {model.rangeKm} км · {model.maxSpeedKmh} км/год · {model.powerW} Вт
+        {t('Запас ходу ', 'Range ')}
+        {model.rangeKm}
+        {t(' км · ', ' km · ')}
+        {model.maxSpeedKmh}
+        {t(' км/год · ', ' km/h · ')}
+        {model.powerW}
+        {t(' Вт', ' W')}
       </p>
       <div className="model-card__footer">
-        <strong>від {model.pricePerDay} грн/день</strong>
-        <Button>Забронювати</Button>
+        <strong>
+          {t('від ', 'from ')}
+          {model.pricePerDay}
+          {t(' грн/день', ' UAH/day')}
+        </strong>
+        <Button to={`/catalog/${model.id}`}>{t('Забронювати', 'Book now')}</Button>
       </div>
     </article>
   )
 }
 
 export default function PopularModels() {
-  const { models, loading, error } = usePopularModels(3)
+  const { models: all, loading, error } = useCatalog()
+  const models = [...all].sort((a,b)=>b.id-a.id).slice(0,3)
 
   return (
     <section id="catalog" className="section popular">
       <header className="section__head">
-        <h2>Популярні моделі</h2>
-        <p>Обирай свій ідеальний транспорт</p>
+        <h2>{t('Нові оголошення', 'New listings')}</h2>
+        <p>{t('Вибери транспорт і надішли заявку власнику', 'Pick a vehicle and contact the owner')}</p>
       </header>
 
-      {loading && <p className="section__note">Завантаження…</p>}
-      {error && <p className="section__note section__note--error">Не вдалося завантажити моделі</p>}
+      {loading && <p className="section__note">{t('Завантаження…', 'Loading…')}</p>}
+      {error && (
+        <p className="section__note section__note--error">
+          {t('Не вдалося завантажити моделі', 'Unable to load models')}
+        </p>
+      )}
 
       <div className="popular__grid">
         {models.map((m) => (
