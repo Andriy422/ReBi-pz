@@ -38,7 +38,13 @@
 .header__nav {
   display: flex;
   gap: 28px;
+  white-space: nowrap;
   font-size: 14px;
+}
+.header__nav a[aria-current] {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 5px;
 }
 .header__actions {
   display: flex;
@@ -72,7 +78,7 @@
   border-radius: 2px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
   .header__burger {
     display: flex;
   }
@@ -157,7 +163,7 @@
 .user-menu a:hover {
   background: var(--primary-50);
 }
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
   .user-menu > div {
     position: static;
     width: 100%;
@@ -165,4 +171,4 @@
 }
 .request-count{font-size:13px;font-weight:700;color:#b53f00}
 .header--dark .request-count{color:var(--primary-300)}
-@media(min-width:901px) and (max-width:1150px){.header__nav{gap:12px}.header{padding-inline:20px;gap:12px}.header__actions .btn{padding:10px}.user-menu summary{max-width:105px}}
+@media(min-width:1001px) and (max-width:1240px){.header__nav{gap:12px}.header{padding-inline:20px;gap:12px}.header__actions .btn{padding:10px}.user-menu summary{max-width:105px}}

@@ -71,7 +71,10 @@ test('Запас ходу, швидкість, потужність, ціна, �
     { driverAge: 14 },
   ])
     assert.deepEqual(select(patch), [bike])
-  assert.deepEqual(select({ minLoad: 150 }), [moped])
+  assert.deepEqual(defaultFilters.power, [0, 4000])
+  assert.deepEqual(select({ maxLoad: 120 }), [bike])
+  assert.deepEqual(select({ maxLoad: 150 }), models)
+  assert.deepEqual(select({ maxLoad: 110 }), [])
 })
 
 test('Акумулятор, комплект і доступність', () => {

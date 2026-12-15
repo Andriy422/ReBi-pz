@@ -133,12 +133,12 @@ export default function FilterSidebar({ filters, onChange, brands, total, onRese
           min={LOAD_RANGE.min}
           max={LOAD_RANGE.max}
           step={LOAD_RANGE.step}
-          value={filters.minLoad}
-          onChange={(e) => set({ minLoad: Number(e.target.value) })}
-          aria-label={t('Мінімальне навантаження', 'Minimum load')}
+          value={filters.maxLoad}
+          onChange={(e) => set({ maxLoad: Number(e.target.value) })}
+          aria-label={t('Максимальне навантаження', 'Max load')}
         />
         <small className="filters__hint">
-          {filters.minLoad === 0 ? t('будь-яке', 'any') : `від ${filters.minLoad} кг`}
+          {filters.maxLoad === 0 ? t('будь-яке', 'any') : t(`до ${filters.maxLoad} кг`, `up to ${filters.maxLoad} kg`)}
         </small>
       </Group>
 

@@ -5,7 +5,7 @@ import { vehicleTypeLabel } from '../entities/vehicle.js'
 import { batteryLabels, optionLabels, rangeLabels } from '../entities/catalogModel.js'
 
 export const SPEED_RANGE = { min: 10, max: 60, step: 5 } // км/год
-export const POWER_RANGE = { min: 0, max: 3000, step: 50 } // Вт
+export const POWER_RANGE = { min: 0, max: 4000, step: 50 } // Вт
 export const PRICE_RANGE = { min: 0, max: 1000, step: 10 } // грн/доба
 export const LOAD_RANGE = { min: 0, max: 200, step: 10 } // кг
 
@@ -17,7 +17,7 @@ export const defaultFilters = Object.freeze({
   speed: [SPEED_RANGE.min, SPEED_RANGE.max],
   power: [POWER_RANGE.min, POWER_RANGE.max],
   price: [PRICE_RANGE.min, PRICE_RANGE.max],
-  minLoad: 0,
+  maxLoad: 0,
   batteries: [], // 'removable' | 'fixed'
   options: [], // 'rack' | 'childSeat' | 'secondBattery' | 'helmet' | 'lock'
   driverAge: null, // 14 | 16 | 18
@@ -53,7 +53,7 @@ export function applyFilters(models, f) {
     if (!isFull(f.speed, SPEED_RANGE) && !inRange(m.maxSpeedKmh, f.speed)) return false
     if (!isFull(f.power, POWER_RANGE) && !inRange(m.powerW, f.power)) return false
     if (!isFull(f.price, PRICE_RANGE) && !inRange(m.pricePerDay, f.price)) return false
-    if (f.minLoad > 0 && (m.maxLoadKg ?? 0) < f.minLoad) return false
+    if (f.maxLoad > 0 && (m.maxLoadKg ?? Infinity) > f.maxLoad) return false
     if (f.batteries.length && !f.batteries.includes(m.batteryType)) return false
     if (f.options.length && !f.options.every((o) => m.options.includes(o))) return false
     if (f.driverAge !== null && m.minAge > f.driverAge) return false
@@ -86,7 +86,7 @@ export function activeFilterChips(f) {
   f.ranges.forEach((r) => chips.push({ id: `range:${r}`, label: rangeLabels[r] }))
   if (!isFull(f.speed, SPEED_RANGE)) chips.push({ id: 'speed', label: `${f.speed[0]}–${f.speed[1]} км/год` })
   if (!isFull(f.power, POWER_RANGE)) chips.push({ id: 'power', label: `${f.power[0]}–${f.power[1]} Вт` })
-  if (f.minLoad > 0) chips.push({ id: 'load', label: `навантаження від ${f.minLoad} кг` })
+  if (f.maxLoad > 0) chips.push({ id: 'load', label: t(`навантаження до ${f.maxLoad} кг`, `load up to ${f.maxLoad} kg`) })
   f.batteries.forEach((b) => chips.push({ id: `battery:${b}`, label: batteryLabels[b] }))
   f.options.forEach((o) => chips.push({ id: `option:${o}`, label: optionLabels[o] }))
   if (f.driverAge !== null) chips.push({ id: 'age', label: `вік від ${f.driverAge}` })
@@ -111,7 +111,7 @@ export function removeFilterChip(f, id) {
     case 'power':
       return { ...f, power: defaultFilters.power }
     case 'load':
-      return { ...f, minLoad: 0 }
+      return { ...f, maxLoad: 0 }
     case 'battery':
       return { ...f, batteries: f.batteries.filter((v) => v !== value) }
     case 'option':

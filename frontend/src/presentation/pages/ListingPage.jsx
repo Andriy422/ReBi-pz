@@ -1,4 +1,5 @@
-import { useState, lazy, Suspense } from 'react'
+import { findPickup } from '../../infrastructure/geocode'
+import { useEffect, useState, lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import DistrictSelect from '../components/DistrictSelect'
 import { t } from '../../language'
@@ -18,6 +19,37 @@ function ListingForm({ vehicle: v = {} }) {
   const stations = useApi('stations')
   const action = useAction()
   const [point, setPoint] = useState(null)
+  const [address, setAddress] = useState('')
+  const [hint, setHint] = useState('')
+  useEffect(() => {
+    if (point || address.trim().length < 4) return
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      const timeout = setTimeout(() => controller.abort(), 8000)
+      try {
+        const result = await findPickup(address, controller.signal)
+        if (controller.signal.aborted) return
+        if (result) setPoint(result)
+        else setHint(t('Адресу не знайдено. Уточніть її або натисніть на карту.', 'Address not found. Edit it or click the map.'))
+      } catch {
+        if (active) setHint(t('Пошук недоступний. Позначте місце на карті.', 'Search unavailable. Click the map to select a point.'))
+      } finally {
+        clearTimeout(timeout)
+      }
+    }, 700)
+    let active = true
+    return () => {
+      active = false
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [address, point])
+
+  function changeAddress(value) {
+    setAddress(value)
+    setPoint(null)
+    setHint(value.trim().length >= 4 ? t('Шукаємо адресу…', 'Searching…') : '')
+  }
   const [station, setStation] = useState(String(v.currentStationId || ''))
   const location = stations.data?.find((s) => s.id === Number(station))
   const needsDistrict = location?.ownerId && location.ownerId === user?.id && !location.district
@@ -38,7 +70,8 @@ function ListingForm({ vehicle: v = {} }) {
       openLogin()
       return
     }
-    const data = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    const data = new FormData(form)
     const f = Object.fromEntries(data)
     const photos = data.getAll('photos').filter((file) => file.size)
     setProblem('')
@@ -61,7 +94,7 @@ function ListingForm({ vehicle: v = {} }) {
       }
       if (station === 'new') {
         const created = await postJson('/api/landlord/stations', {
-          name: f.place.trim(),
+          name: form.elements.district.selectedOptions[0].text,
           address: f.address.trim(),
           district: f.district,
           ...point,
@@ -213,7 +246,7 @@ function ListingForm({ vehicle: v = {} }) {
               value={station}
               onChange={(e) => {
                 setStation(e.target.value)
-                setPoint(null)
+                changeAddress('')
               }}
             >
               <option value="">{t('Оберіть місце', 'Select location')}</option>
@@ -245,22 +278,25 @@ function ListingForm({ vehicle: v = {} }) {
             <>
               <p>
                 {t(
-                  'Це місце буде публічним. Виберіть зручну точку зустрічі й позначте її на карті.',
-                  'This point will be public. Pick a meeting place on the map.',
+                  'Місце зустрічі буде публічним. Введіть адресу у Львові. Щоб уточнити місце, натисніть на карту.',
+                  'The meeting point will be public. Enter a Lviv address. Click the map to adjust the pin.',
                 )}
               </p>
               <label>
-                {t('Орієнтир', 'Landmark')}
-                <input required name="place" maxLength={150} />
-              </label>
-              <label>
                 {t('Адреса', 'Address')}
-                <input required name="address" maxLength={255} />
+                <input
+                  required
+                  name="address"
+                  maxLength={255}
+                  value={address}
+                  placeholder={t('Наприклад, Генерала Чупринки 103', 'Example: Henerala Chuprynky 103')}
+                  onChange={(e) => changeAddress(e.target.value)}
+                />
               </label>
+              <small role="status">{point ? t('Місце позначено ✓', 'Location selected ✓') : hint}</small>
               <Suspense fallback={<p>…</p>}>
-                <PickupMap select={setPoint} />
+                <PickupMap point={point} select={setPoint} />
               </Suspense>
-              {point && <small>{t('Місце позначено', 'Location selected')} ✓</small>}
             </>
           )}
         </section>

@@ -1,6 +1,6 @@
 import { t } from '../../language'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { language, changeLanguage } from '../../language'
 import Button from './Button'
 import { useAuth } from '../hooks/useAuth'
@@ -9,6 +9,7 @@ import { useAuthModal } from '../hooks/useAuthModal'
 import './Header.css'
 
 const links = [
+  { label: t('Головна сторінка', 'Home'), to: '/' },
   { label: t('Каталог', 'Catalog'), to: '/catalog' },
   { label: t('Карта', 'Map'), to: '/#map' },
 
@@ -17,6 +18,8 @@ const links = [
 ]
 
 export default function Header({ dark = false }) {
+  const { pathname, hash } = useLocation()
+  const currentSection = pathname === '/' ? (hash === '#top' ? '/' : pathname + hash) : '/' + pathname.split('/')[1]
   const { user } = useAuth()
   const requests = useApi(user?.role === 'landlord' ? 'landlord/bookings?status=pending&limit=1' : null, 0, 30000)
   const { openLogin } = useAuthModal()
@@ -50,7 +53,12 @@ export default function Header({ dark = false }) {
         <div className="header__menu">
           <nav className="header__nav">
             {links.map((l) => (
-              <Link key={l.label} to={l.to} onClick={close}>
+              <Link
+                key={l.label}
+                to={l.to}
+                onClick={close}
+                aria-current={currentSection === l.to ? 'location' : undefined}
+              >
                 {l.label}
               </Link>
             ))}
