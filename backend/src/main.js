@@ -27,7 +27,7 @@ function build(
   config,
   { googleVerifier = new GoogleTokenVerifier({ clientId: config.googleClientId }), userRepository } = {},
 ) {
-  const database = new Database(config.databaseUrl);
+  const database = new Database(config.supabase ?? config.databaseUrl);
   userRepository ??= new PgUserRepository({ database });
   const tokenService = new JwtTokenService({ secret: config.jwtSecret, expiresIn: config.jwtExpiresIn });
   const loginWithGoogle = new LoginWithGoogle({ googleVerifier, userRepository, tokenService });

@@ -9,11 +9,14 @@ function loadConfig(env = process.env) {
   };
   const num = (key, fallback) => (env[key] === undefined || env[key] === '' ? fallback : Number(env[key]));
 
+  const mode = env.REBI_DB_MODE || 'local';
+  if (!['local', 'supabase'].includes(mode)) throw new Error('REBI_DB_MODE має бути local або supabase');
   const config = {
     env: env.NODE_ENV || 'development',
     isProd,
     port: num('PORT', 5000),
-    databaseUrl: required('DATABASE_URL'),
+    databaseUrl: mode === 'local' ? required('DATABASE_URL') : undefined,
+    supabase: mode === 'supabase' ? require('./infrastructure/db/supabase').supabaseOptions(env) : undefined,
     jwtSecret: required('JWT_SECRET'),
     jwtExpiresIn: env.JWT_EXPIRES_IN || '12h',
     googleClientId: env.GOOGLE_CLIENT_ID?.trim() || '',

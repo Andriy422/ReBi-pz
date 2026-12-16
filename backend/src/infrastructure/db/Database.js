@@ -6,8 +6,9 @@ types.setTypeParser(20, (v) => Number(v));
 types.setTypeParser(1700, (v) => Number(v));
 
 class Database {
-  constructor(connectionString, { logger } = {}) {
-    this.pool = new Pool({ connectionString, max: 10, idleTimeoutMillis: 30_000 });
+  constructor(connection, { logger } = {}) {
+    const options = typeof connection === 'string' ? { connectionString: connection } : connection;
+    this.pool = new Pool({ max: 10, idleTimeoutMillis: 30_000, ...options });
     this.pool.on('error', (err) => (logger ? logger.error({ err }, 'pg pool error') : console.error(err)));
   }
 
