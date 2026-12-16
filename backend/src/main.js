@@ -45,6 +45,7 @@ function build(
   const updateProfile = new UpdateProfile({ userRepository });
   const becomeLandlord = new BecomeLandlord({ userRepository });
   const app = createApp({
+    frontendDir: config.frontendDir,
     services,
     authController: new AuthController({
       updateProfile,

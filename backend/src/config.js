@@ -15,6 +15,7 @@ function loadConfig(env = process.env) {
     env: env.NODE_ENV || 'development',
     isProd,
     port: num('PORT', 5000),
+    frontendDir: env.RENDER === 'true' ? path.resolve(__dirname, '../../frontend/dist') : undefined,
     databaseUrl: mode === 'local' ? required('DATABASE_URL') : undefined,
     supabase: mode === 'supabase' ? require('./infrastructure/db/supabase').supabaseOptions(env) : undefined,
     jwtSecret: required('JWT_SECRET'),

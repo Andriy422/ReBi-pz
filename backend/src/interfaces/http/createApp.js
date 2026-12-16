@@ -1,4 +1,6 @@
 const express = require('express');
+const fs = require('node:fs');
+const path = require('node:path');
 const cors = require('cors');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
@@ -7,15 +9,40 @@ const { createRoutes } = require('./routes');
 function createApp(controllers) {
   const app = express();
   app.set('trust proxy', 1); // за nginx, щоб ліміти рахувалися по справжньому IP
-  app.use(helmet());
+  const { frontendDir } = controllers;
+  const gsi = 'https://accounts.google.com/gsi/';
+  app.use(helmet(frontendDir ? {
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    contentSecurityPolicy: {
+      directives: {
+        scriptSrc: ["'self'", gsi + 'client'],
+        frameSrc: ["'self'", gsi],
+        connectSrc: ["'self'", gsi],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org', 'https://*.googleusercontent.com'],
+      },
+    },
+  } : {}));
   if (controllers.services.storage) app.use('/uploads', express.static(controllers.services.storage.publicDir));
   app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : false }));
   app.use(express.json({ limit: '100kb' }));
   app.use('/api', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }));
 
   // маршрути — ПЕРЕД 404 та обробником помилок (Express виконує middleware за порядком реєстрації)
-  app.get('/', (req, res) => res.send('ReBi API Працює!'));
   app.use('/api', createRoutes(controllers));
+
+  if (frontendDir) {
+    const index = path.join(frontendDir, 'index.html');
+    fs.accessSync(index, fs.constants.R_OK);
+    app.use(express.static(frontendDir, { index: false, redirect: false }));
+    // React Router обробляє прямі переходи. API та файли зберігають справжній статус 404.
+    app.get(/^(?!\/(?:api|uploads|assets)(?:\/|$)).*/, (req, res, next) => {
+      if (!req.accepts('html') || req.path.includes('/.') || path.extname(req.path)) return next();
+      res.sendFile(index, { headers: { 'Cache-Control': 'no-cache' } });
+    });
+  } else {
+    app.get('/', (req, res) => res.send('ReBi API Працює!'));
+  }
 
   // 404 для всього, що не знайшли вище
   app.use((req, res) => res.status(404).json({ error: 'Не знайдено' }));
