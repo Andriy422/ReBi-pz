@@ -24,6 +24,7 @@ function loadConfig(env = process.env) {
     // Вхід без Google для локальної розробки. У production примусово вимкнено.
     devAuth: env.DEV_AUTH === 'true' && !isProd,
     corsOrigins: env.CORS_ORIGIN ? env.CORS_ORIGIN.split(',').map((s) => s.trim()) : null,
+    storageKey: env.SUPABASE_SECRET_KEY?.trim() || '',
     uploadDir: env.UPLOAD_DIR || path.join(process.cwd(), 'uploads'),
     iotApiKey: env.IOT_API_KEY || '',
     smtpUrl: env.SMTP_URL || '',

@@ -4,6 +4,7 @@ const { PgBookingRepository } = require('./infrastructure/repositories/PgBooking
 const { PgReferenceRepository } = require('./infrastructure/repositories/PgReferenceRepository');
 const { PgLandlordRepository } = require('./infrastructure/repositories/PgLandlordRepository');
 const { PgAdminRepository } = require('./infrastructure/repositories/PgAdminRepository');
+const { SupabasePhotoStorage } = require('./infrastructure/storage/SupabasePhotoStorage');
 const { LocalFileStorage } = require('./infrastructure/storage/LocalFileStorage');
 const { BookingController } = require('./interfaces/http/controllers/BookingController');
 const { LandlordController } = require('./interfaces/http/controllers/LandlordController');
@@ -15,7 +16,9 @@ const fleet = require('./application/use-cases/LandlordUseCases');
 const { ModerationUseCases, UserAdminUseCases } = require('./application/use-cases/AdminUseCases');
 
 function rentalServices(database, config, userRepository) {
-  const storage = config.uploadDir && new LocalFileStorage({ rootDir: config.uploadDir });
+  const storage = config.supabase
+    ? new SupabasePhotoStorage({ rootDir: config.uploadDir, user: config.supabase.user, key: config.storageKey })
+    : config.uploadDir && new LocalFileStorage({ rootDir: config.uploadDir });
   const referenceRepository = new PgReferenceRepository({ database });
   const bookingRepository = new PgBookingRepository({ database });
   const landlordRepository = new PgLandlordRepository({ database });

@@ -118,11 +118,12 @@ class AddVehiclePhotos {
       return { buffer: f.buffer, ext: type.ext };
     });
     const urls = [];
-    for (const f of checked) urls.push(await this.storage.savePublic(f.buffer, f.ext));
     try {
+      for (const f of checked) urls.push(await this.storage.savePublic(f.buffer, f.ext));
       return await this.landlordRepository.addPhotos(user.id, id, urls, frames);
     } catch (err) {
-      await Promise.all(urls.map((u) => this.storage.removePublic(u)));
+      const cleanup = await Promise.allSettled(urls.map((u) => this.storage.removePublic(u)));
+      if (cleanup.some(r => r.status === 'rejected')) console.warn('Photo cleanup incomplete');
       throw err;
     }
   }

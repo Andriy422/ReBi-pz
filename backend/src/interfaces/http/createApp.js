@@ -19,7 +19,8 @@ function createApp(controllers) {
         scriptSrc: ["'self'", gsi + 'client'],
         frameSrc: ["'self'", gsi],
         connectSrc: ["'self'", gsi],
-        imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org', 'https://*.googleusercontent.com'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org', 'https://*.googleusercontent.com',
+          ...(controllers.services.storage?.publicPrefix ? [controllers.services.storage.publicPrefix] : [])],
       },
     },
   } : {}));
