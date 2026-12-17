@@ -43,8 +43,8 @@ export function AuthProvider({ children }) {
     setState({ user: null, loading: false })
   }, [])
 
-  const saveProfile = useCallback(async (fields) => {
-    const dto = await postJson(fields ? '/api/auth/profile' : '/api/auth/landlord', fields || {})
+  const saveProfile = useCallback(async (fields, signal) => {
+    const dto = await postJson(fields ? '/api/auth/profile' : '/api/auth/landlord', fields || {}, signal)
     revision.current++
     setState({ user: mapUserDto(dto), loading: false })
   }, [])

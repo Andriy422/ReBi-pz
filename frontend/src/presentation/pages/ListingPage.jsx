@@ -79,10 +79,11 @@ function ListingForm({ vehicle, draftKey, reset }) {
       )
     }
     await action.run(async () => {
-      if (user.role === 'tenant') await saveProfile()
+      const signal = AbortSignal.timeout(60000)
+      if (user.role === 'tenant') await saveProfile(undefined, signal)
       let currentStationId = Number(station)
       if (needsDistrict && f.district) {
-        await postJson('/api/landlord/stations/' + currentStationId, { district: f.district })
+        await postJson('/api/landlord/stations/' + currentStationId, { district: f.district }, signal)
       }
       if (station === 'new') {
         const created = await postJson('/api/landlord/stations', {
@@ -90,7 +91,7 @@ function ListingForm({ vehicle, draftKey, reset }) {
           address: f.address.trim() || undefined,
           district: f.district || undefined,
           ...point,
-        })
+        }, signal)
         currentStationId = created.id
       }
       const numbers = (keys) => Object.fromEntries(keys.map((key) => [key, Number(f[key]) || null]))
@@ -107,8 +108,10 @@ function ListingForm({ vehicle, draftKey, reset }) {
         tariffs: { ...numbers(['priceDay', 'priceHour', 'priceWeek', 'priceMonth']) },
       }
       const base = '/api/landlord/vehicles'
-      const result = await postJson(v.id ? base + '/' + v.id : base, body)
+      const result = await postJson(v.id ? base + '/' + v.id : base, body, signal)
       const listing = result.vehicle || result
+      setSaved(listing)
+      window.scrollTo(0, 0)
       removeDraft(draftKey)
       if (photos.length) {
         const upload = new FormData()
@@ -117,6 +120,7 @@ function ListingForm({ vehicle, draftKey, reset }) {
           const response = await fetch(base + '/' + listing.id + '/photos', {
             method: 'POST',
             body: upload,
+            signal: AbortSignal.timeout(120000),
             headers: { 'X-ReBi': 'upload' },
           })
           if (!response.ok) setPhotoError(true)
@@ -124,8 +128,6 @@ function ListingForm({ vehicle, draftKey, reset }) {
           setPhotoError(true)
         }
       }
-      setSaved(listing)
-      window.scrollTo(0, 0)
     })
   }
   if (saved)
@@ -150,6 +152,7 @@ function ListingForm({ vehicle, draftKey, reset }) {
         ) : (
           <p>{t('Зміни збережено. Оголошення приховано.', 'Saved. This listing is hidden.')}</p>
         )}
+        {action.busy && <p role="status">{t('Завантажуємо фото…', 'Uploading photos…')}</p>}
         {photoError && (
           <p role="alert">
             {t(
