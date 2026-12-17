@@ -20,7 +20,7 @@ prepare(database)
     server = app.listen(config.port, () => console.log('Backend running on port', config.port));
   })
   .catch((err) => {
-    console.error('Database setup failed', err.code);
+    console.error('Database setup failed', err.step || 'schema inspection', err.code, err.routine);
     process.exit(1);
   });
 

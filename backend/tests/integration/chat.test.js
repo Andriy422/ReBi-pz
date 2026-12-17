@@ -33,7 +33,7 @@ test('Booking chat protects history, tracks unread messages and retries safely',
     const headers = { 'Content-Type': 'application/json' };
     if (id) headers.authorization = 'Bearer ' + jwt.sign({ id });
     const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/' + path, {
-      method: body ? 'POST' : 'GET', headers, body: JSON.stringify(body),
+      method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined,
     });
     const json = await response.json();
     assert.equal(response.status, expected, JSON.stringify(json));
