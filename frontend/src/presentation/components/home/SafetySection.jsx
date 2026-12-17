@@ -18,11 +18,6 @@ const items = [
     t('Деталі оренди', 'Rental details'),
     t('Час, адреси й вартість в одному місці', 'Time, addresses and cost in one place'),
   ],
-  [
-    'shield',
-    t('Модерація', 'Moderation'),
-    t('Перевірка документів і фото нових оголошень', 'We check photos and documents for new listings'),
-  ],
 ]
 
 export default function SafetySection() {

@@ -1,7 +1,6 @@
 import Header from '../components/Header'
 import Hero from '../components/Hero'
 import PopularModels from '../components/PopularModels'
-import WhyUs from '../components/WhyUs'
 import SafetySection from '../components/home/SafetySection'
 import { lazy, Suspense } from 'react'
 import Faq from '../components/Faq'
@@ -17,7 +16,6 @@ export default function HomePage() {
         <Hero />
       </div>
       <PopularModels />
-      <WhyUs />
       <SafetySection />
       <Suspense fallback={<div id="map" className="station-map" />}>
         <MapSection />

@@ -8,7 +8,6 @@ const columns = [
     [
       [t('Каталог', 'Catalog'), '/catalog'],
       [t('Карта', 'Map'), '/#map'],
-      [t('Про нас', 'About us'), '/#about'],
     ],
   ],
   [
@@ -30,7 +29,9 @@ const columns = [
 ]
 
 export default function Footer() {
-  const { VITE_CONTACT_PHONE: phone, VITE_CONTACT_EMAIL: email, VITE_SOCIAL_URL: social } = import.meta.env
+  const phone = import.meta.env.VITE_CONTACT_PHONE || '066 973 12 77'
+  const email = import.meta.env.VITE_CONTACT_EMAIL || 'vgunko425@gmail.com'
+  const social = import.meta.env.VITE_SOCIAL_URL
   return (
     <footer id="contacts" className="footer">
       <div className="footer__inner">
@@ -39,16 +40,9 @@ export default function Footer() {
             <span>Re</span>Bi
           </div>
           <p>{t('Більше ніж оренда — це свобода руху.', 'More freedom to explore.')}</p>
-          {phone && (
-            <p>
-              <a href={'tel:' + phone}>{phone}</a>
-            </p>
-          )}
-          {email && (
-            <p>
-              <a href={'mailto:' + email}>{email}</a>
-            </p>
-          )}
+          <h4>{t('Контакти', 'Contacts')}</h4>
+          <a href={'tel:' + phone.replace(/\s/g, '')}>{phone}</a>
+          <a href={'mailto:' + email}>{email}</a>
           {social?.startsWith('https://') && (
             <p>
               <a href={social} rel="noreferrer" target="_blank">
