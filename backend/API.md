@@ -79,9 +79,9 @@
 
 | | |
 |---|---|
-| `GET/POST /landlord/vehicles` | Список (із похідним статусом `free/booked/rented/maintenance/retired`, батареєю, позицією) / створення |
+| `GET/POST /landlord/vehicles` | Список (із похідним статусом `free/booked/rented/maintenance`, батареєю, позицією) / створення |
 | `GET/POST /landlord/vehicles/:id` | Деталі / редагування |
-| `POST /landlord/vehicles/:id/status` `{status: free\|maintenance\|retired}` | Статус (не можна за наявності відкритих броней) |
+| `POST /landlord/vehicles/:id/status` `{status: free\|maintenance\|retired}` | Приховування та видалення заборонено за відкритих бронювань (409). Статус retired остаточно прибирає оголошення з каталогу й кабінету власника, зберігаючи історію оренд. Подальше редагування повертає 404. |
 | `POST /landlord/vehicles/:id/tariffs` | Тарифи |
 | `POST /landlord/vehicles/:id/photos` | multipart, поле `photos` (до 10, JPEG/PNG/WebP, ≤5 МБ) |
 | `POST /landlord/vehicles/:id/documents` | multipart: `docType=registration\|purchase_receipt\|other`, `file` (PDF/зображення ≤10 МБ) |

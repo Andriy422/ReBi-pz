@@ -1,5 +1,5 @@
 // APPLICATION: кабінет орендодавця.
-const { badRequest, notFound, conflict } = require('../../domain/errors');
+const { badRequest, notFound } = require('../../domain/errors');
 const { minDriverAgeFor, requiresLicense } = require('../../domain/rules');
 const { sniffFileType } = require('../../infrastructure/storage/fileType');
 
@@ -79,14 +79,11 @@ class GetMyVehicle {
 }
 
 class SetVehicleStatus {
-  constructor({ landlordRepository, bookingRepository }) {
-    Object.assign(this, { landlordRepository, bookingRepository });
+  constructor({ landlordRepository }) {
+    this.landlordRepository = landlordRepository;
   }
 
   async execute({ user, id, status }) {
-    if (status !== 'free' && (await this.bookingRepository.hasOpenBookings(id))) {
-      throw conflict('Є активні або майбутні бронювання: спочатку скасуйте їх');
-    }
     if (!(await this.landlordRepository.setStatus(user.id, id, status))) throw notFound('Транспорт не знайдено');
     return { id, status };
   }

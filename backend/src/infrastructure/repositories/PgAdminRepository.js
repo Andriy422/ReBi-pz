@@ -19,7 +19,7 @@ class PgAdminRepository {
          FROM vehicles v
          JOIN vehicle_options o ON o.vehicle_id = v.id
          JOIN users u ON u.id = v.owner_id
-        WHERE v.moderation_status = 'pending'
+        WHERE v.moderation_status = 'pending' AND v.status <> 'retired'
         ORDER BY v.created_at LIMIT $1 OFFSET $2`,
       [limit, offset]
     );

@@ -22,15 +22,6 @@ class PgBookingRepository {
     return rows[0] ? camelRow(rows[0]) : null;
   }
 
-  // Чи є майбутні/поточні pending|active броні (перед переведенням у ТО чи списанням)
-  async hasOpenBookings(vehicleId) {
-    const { rows } = await this.database.query(
-      `SELECT 1 FROM bookings WHERE vehicle_id = $1 AND status IN ('pending', 'active') AND (end_at > now() OR handed_over_at IS NOT NULL) LIMIT 1`,
-      [vehicleId]
-    );
-    return rows.length > 0;
-  }
-
   async isVehicleFree(vehicleId, startAt, endAt, excludeBookingId = null) {
     const { rows } = await this.database.query(
       `SELECT 1 FROM bookings

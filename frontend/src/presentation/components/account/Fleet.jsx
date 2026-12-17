@@ -60,6 +60,8 @@ function Upload({ base, action, document = false }) {
 
 export default function Fleet() {
   const action = useAction()
+  const [confirmId, setConfirmId] = useState(null)
+  const [deleted, setDeleted] = useState('')
   const vehicles = useApi('landlord/vehicles', action.version, 15000)
   const stats = useApi('landlord/analytics', action.version)
 
@@ -75,12 +77,14 @@ export default function Fleet() {
         </p>
       )}
       <Button to="/list">{t('+ Додати транспорт', '+ List a vehicle')}</Button>
+      {deleted && <p role="status">{t('Оголошення видалено', 'Listing deleted')} · {deleted}</p>}
       {vehicles.loading && <p>{t('Завантаження…', 'Loading…')}</p>}
       {(action.error || vehicles.error) && (
         <p role="alert">{action.error || t('Не вдалося завантажити транспорт', 'Unable to load vehicles')}</p>
       )}
       {vehicles.data?.map((v) => {
         const base = 'landlord/vehicles/' + v.id
+        const hasBookings = v.reservations.length > 0
         return (
           <article className="panel" key={v.id}>
             {v.coverUrl && <img className="fleet-cover" src={v.coverUrl} alt={v.model} />}
@@ -119,7 +123,43 @@ export default function Fleet() {
                   ? t('Повернути в прокат', 'Return to service')
                   : t('Приховати оголошення', 'Pause listing')}
               </Button>
+              <Button
+                variant="danger"
+                disabled={action.busy || hasBookings || confirmId === v.id}
+                onClick={() => {
+                  setDeleted('')
+                  setConfirmId(v.id)
+                }}
+              >
+                {t('Видалити оголошення', 'Delete listing')}
+              </Button>
             </div>
+            {hasBookings ? (
+              <p>{t('Для видалення спочатку завершіть оренду або скасуйте бронювання.',
+                'Complete the rental or cancel open bookings before deleting this listing.')}</p>
+            ) : confirmId === v.id && (
+              <div role="group" aria-label={t('Підтвердження видалення', 'Confirm deletion')}>
+                <p>
+                  {t('Видалити оголошення', 'Delete listing')} «{v.brand} {v.model}»?{' '}
+                  {t('Відновити його буде неможливо. Історія оренд збережеться.',
+                    'This cannot be undone. Rental history will be preserved.')}
+                </p>
+                <div className="tools">
+                  <Button variant="secondary" disabled={action.busy} onClick={() => setConfirmId(null)}>
+                    {t('Скасувати', 'Cancel')}
+                  </Button>
+                  <Button variant="danger" disabled={action.busy} onClick={async () => {
+                    const result = await action.post(base + '/status', { status: 'retired' })
+                    if (result) {
+                      setDeleted(v.brand + ' ' + v.model)
+                      setConfirmId(null)
+                    }
+                  }}>
+                    {t('Так, видалити', 'Yes, delete')}
+                  </Button>
+                </div>
+              </div>
+            )}
             <Reservations items={v.reservations} action={action} />
             <details>
               <summary>

@@ -361,7 +361,7 @@ BEGIN
     RAISE EXCEPTION 'User % is blacklisted', NEW.tenant_id USING ERRCODE = 'check_violation';
   END IF;
 
-  SELECT * INTO v FROM vehicles WHERE id = NEW.vehicle_id;
+  SELECT * INTO v FROM vehicles WHERE id = NEW.vehicle_id FOR SHARE;
   IF NOT FOUND
      OR v.moderation_status NOT IN ('approved','published')
      OR v.is_blocked

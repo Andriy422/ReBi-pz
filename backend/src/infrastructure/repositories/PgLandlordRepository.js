@@ -1,6 +1,6 @@
 // INFRASTRUCTURE: кабінет орендодавця: транспорт, станції, телеметрія, календар, аналітика.
 const { camelRows, camelRow, buildSet } = require('../db/sql');
-const { notFound, badRequest } = require('../../domain/errors');
+const { notFound, badRequest, conflict } = require('../../domain/errors');
 
 const VEHICLE_FIELDS = {
   type: 'type',
@@ -41,6 +41,14 @@ const STATION_FIELDS = {
   isActive: 'is_active',
 };
 
+async function requireOwnedVehicle(client, ownerId, id) {
+  const { rows } = await client.query(
+    `SELECT id FROM vehicles WHERE id = $1 AND owner_id = $2 AND status <> 'retired' FOR UPDATE`,
+    [id, ownerId]
+  );
+  if (!rows.length) throw notFound('Транспорт не знайдено');
+}
+
 class PgLandlordRepository {
   constructor({ database }) {
     this.database = database;
@@ -66,7 +74,7 @@ class PgLandlordRepository {
                FROM bookings b JOIN users u ON u.id=b.tenant_id
                WHERE b.vehicle_id=v.id AND b.status IN ('pending','active')) AS reservations,
               CASE
-                WHEN v.status IN ('maintenance', 'retired') THEN v.status::text
+                WHEN v.status = 'maintenance' THEN v.status::text
                 WHEN EXISTS (SELECT 1 FROM bookings b WHERE b.vehicle_id = v.id AND b.status = 'active'
                               AND b.handed_over_at IS NOT NULL) THEN 'rented'
                 WHEN EXISTS (SELECT 1 FROM bookings b WHERE b.vehicle_id = v.id
@@ -80,7 +88,7 @@ class PgLandlordRepository {
          FROM vehicles v
          LEFT JOIN vehicle_tariffs   t   ON t.vehicle_id   = v.id
          LEFT JOIN vehicle_telemetry tel ON tel.vehicle_id = v.id
-        WHERE v.owner_id = $1
+        WHERE v.owner_id = $1 AND v.status <> 'retired'
         ORDER BY v.id DESC`,
       [ownerId]
     );
@@ -96,7 +104,7 @@ class PgLandlordRepository {
          FROM vehicles v
          LEFT JOIN vehicle_options o ON o.vehicle_id = v.id
          LEFT JOIN vehicle_tariffs t ON t.vehicle_id = v.id
-        WHERE v.id = $1 AND v.owner_id = $2`,
+        WHERE v.id = $1 AND v.owner_id = $2 AND v.status <> 'retired'`,
       [id, ownerId]
     );
     if (!v.rows[0]) return null;
@@ -141,8 +149,7 @@ class PgLandlordRepository {
 
   async updateVehicle(ownerId, id, { vehicle = {}, options = {}, tariffs = null }) {
     return this.database.transaction(async (c) => {
-      const lock = await c.query('SELECT id FROM vehicles WHERE id = $1 AND owner_id = $2 FOR UPDATE', [id, ownerId]);
-      if (!lock.rows[0]) throw notFound('Транспорт не знайдено');
+      await requireOwnedVehicle(c, ownerId, id);
 
       const vSet = buildSet(VEHICLE_FIELDS, vehicle, 2);
       const oSet = buildSet(OPTION_FIELDS, options, 2);
@@ -165,24 +172,30 @@ class PgLandlordRepository {
 
   async updateTariffs(ownerId, id, tariffs) {
     return this.database.transaction(async (c) => {
-      const own = await c.query('SELECT id FROM vehicles WHERE id = $1 AND owner_id = $2', [id, ownerId]);
-      if (!own.rows[0]) throw notFound('Транспорт не знайдено');
+      await requireOwnedVehicle(c, ownerId, id);
       await this._writeTariffs(c, id, tariffs);
     });
   }
 
   async setStatus(ownerId, id, status) {
-    const { rows } = await this.database.query(
-      'UPDATE vehicles SET status = $3 WHERE id = $1 AND owner_id = $2 RETURNING id',
-      [id, ownerId, status]
-    );
-    return rows.length > 0;
+    return this.database.transaction(async (c) => {
+      // validate_new_booking takes a shared lock on this row before inserting.
+      await requireOwnedVehicle(c, ownerId, id);
+      if (status !== 'free') {
+        const open = await c.query(
+          `SELECT 1 FROM bookings WHERE vehicle_id = $1 AND status IN ('pending', 'active') LIMIT 1`,
+          [id]
+        );
+        if (open.rows.length) throw conflict('Спочатку завершіть оренду або скасуйте відкриті бронювання.');
+      }
+      await c.query('UPDATE vehicles SET status = $2 WHERE id = $1', [id, status]);
+      return true;
+    });
   }
 
   async addPhotos(ownerId, id, urls, frames = false) {
     return this.database.transaction(async (c) => {
-      const own = await c.query('SELECT id FROM vehicles WHERE id = $1 AND owner_id = $2 FOR UPDATE', [id, ownerId]);
-      if (!own.rows[0]) throw notFound('Транспорт не знайдено');
+      await requireOwnedVehicle(c, ownerId, id);
       const state = await c.query(
         'SELECT COUNT(*)::int AS cnt, COALESCE(MAX(sort_order), -1) AS max_order, BOOL_OR(is_cover) AS has_cover FROM vehicle_photos WHERE vehicle_id = $1',
         [id]
@@ -206,8 +219,7 @@ class PgLandlordRepository {
 
   async deletePhoto(ownerId, id, photoId) {
     return this.database.transaction(async (c) => {
-      const own = await c.query('SELECT id FROM vehicles WHERE id = $1 AND owner_id = $2 FOR UPDATE', [id, ownerId]);
-      if (!own.rows[0]) throw notFound('Транспорт не знайдено');
+      await requireOwnedVehicle(c, ownerId, id);
       const del = await c.query('DELETE FROM vehicle_photos WHERE id = $1 AND vehicle_id = $2 RETURNING url, is_cover', [photoId, id]);
       if (!del.rows[0]) throw notFound('Фото не знайдено');
       if (del.rows[0].is_cover) {
@@ -222,20 +234,21 @@ class PgLandlordRepository {
   }
 
   async addDocument(ownerId, id, { docType, storageKey, originalName, mimeType }) {
-    const own = await this.database.query('SELECT id FROM vehicles WHERE id = $1 AND owner_id = $2', [id, ownerId]);
-    if (!own.rows[0]) throw notFound('Транспорт не знайдено');
-    const { rows } = await this.database.query(
-      `INSERT INTO vehicle_documents (vehicle_id, doc_type, storage_key, original_name, mime_type)
-       VALUES ($1,$2,$3,$4,$5) RETURNING id, doc_type, original_name, mime_type, uploaded_at`,
-      [id, docType, storageKey, originalName ?? null, mimeType ?? null]
-    );
-    // нові документи після відмови: повертаємо в чергу модерації
-    await this.database.query(
-      `UPDATE vehicles SET moderation_status = 'pending', moderation_comment = NULL
-        WHERE id = $1 AND moderation_status = 'rejected'`,
-      [id]
-    );
-    return camelRow(rows[0]);
+    return this.database.transaction(async (client) => {
+      await requireOwnedVehicle(client, ownerId, id);
+      const { rows } = await client.query(
+        `INSERT INTO vehicle_documents (vehicle_id, doc_type, storage_key, original_name, mime_type)
+         VALUES ($1,$2,$3,$4,$5) RETURNING id, doc_type, original_name, mime_type, uploaded_at`,
+        [id, docType, storageKey, originalName ?? null, mimeType ?? null]
+      );
+      // нові документи після відмови: повертаємо в чергу модерації
+      await client.query(
+        `UPDATE vehicles SET moderation_status = 'pending', moderation_comment = NULL
+          WHERE id = $1 AND moderation_status = 'rejected'`,
+        [id]
+      );
+      return camelRow(rows[0]);
+    });
   }
 
   // ---- станції ----
