@@ -1,6 +1,5 @@
 const express = require('express');
-const fs = require('node:fs');
-const path = require('node:path');
+const { publicPages } = require('./publicPages');
 const cors = require('cors');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
@@ -30,17 +29,14 @@ function createApp(controllers) {
   app.use('/api', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }));
 
   // маршрути — ПЕРЕД 404 та обробником помилок (Express виконує middleware за порядком реєстрації)
+  app.use('/api', (req, res, next) => {
+    res.set('X-Robots-Tag', 'noindex');
+    next();
+  });
   app.use('/api', createRoutes(controllers));
 
   if (frontendDir) {
-    const index = path.join(frontendDir, 'index.html');
-    fs.accessSync(index, fs.constants.R_OK);
-    app.use(express.static(frontendDir, { index: false, redirect: false }));
-    // React Router обробляє прямі переходи. API та файли зберігають справжній статус 404.
-    app.get(/^(?!\/(?:api|uploads|assets)(?:\/|$)).*/, (req, res, next) => {
-      if (!req.accepts('html') || req.path.includes('/.') || path.extname(req.path)) return next();
-      res.sendFile(index, { headers: { 'Cache-Control': 'no-cache' } });
-    });
+    publicPages(app, controllers);
   } else {
     app.get('/', (req, res) => res.send('ReBi API Працює!'));
   }

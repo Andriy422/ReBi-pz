@@ -18,7 +18,7 @@ export default function Hero() {
   return (
     <section className="hero">
       <h1 className="hero__title">
-        {t('Оренда транспорту від власників ', 'Rent directly from owners ')}
+        {t('Оренда електровелосипедів та електромопедів ', 'Rent directly from owners ')}
         <span>{t('у Львові', 'in Lviv')}</span>
       </h1>
       <p className="hero__subtitle">

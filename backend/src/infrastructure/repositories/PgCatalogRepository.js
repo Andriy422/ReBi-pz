@@ -44,6 +44,12 @@ function toCatalogItem(r) {
   };
 }
 
+const PUBLIC_FILTER = `WHERE v.moderation_status IN ('approved','published')
+     AND NOT v.is_blocked
+     AND (v.current_station_id IS NULL OR EXISTS (SELECT 1 FROM rental_stations s WHERE s.id=v.current_station_id AND s.is_active))
+     AND v.status NOT IN ('retired','maintenance')
+     AND EXISTS (SELECT 1 FROM users u WHERE u.id=v.owner_id AND NOT u.is_blacklisted AND u.deleted_at IS NULL)`;
+
 const SELECT = `
   SELECT v.id::int AS id,
          COALESCE(v.title_ua, v.brand || ' ' || v.model) AS name,
@@ -68,17 +74,25 @@ const SELECT = `
     JOIN vehicle_options o ON o.vehicle_id = v.id
     JOIN vehicle_tariffs t ON t.vehicle_id = v.id
     LEFT JOIN bookings b   ON b.vehicle_id = v.id AND b.status IN ('active', 'completed')
-   WHERE v.moderation_status IN ('approved','published')
-     AND NOT v.is_blocked
-     AND (v.current_station_id IS NULL OR EXISTS (SELECT 1 FROM rental_stations s WHERE s.id=v.current_station_id AND s.is_active))
-     AND v.status NOT IN ('retired','maintenance')
-     AND EXISTS (SELECT 1 FROM users u WHERE u.id=v.owner_id AND NOT u.is_blacklisted AND u.deleted_at IS NULL)`;
+   ${PUBLIC_FILTER}`;
 
 const GROUP = ' GROUP BY v.id, o.vehicle_id, t.vehicle_id';
 
 class PgCatalogRepository {
   constructor({ database }) {
     this.database = database;
+  }
+
+  async publicPages(id = null) {
+    const { rows } = await this.database.query(`
+      SELECT v.id, COALESCE(v.title_ua, v.brand || ' ' || v.model) AS name,
+             v.type, o.range_km, o.max_speed_kmh
+        FROM vehicles v
+        JOIN vehicle_options o ON o.vehicle_id=v.id
+        JOIN vehicle_tariffs t ON t.vehicle_id=v.id
+        ${PUBLIC_FILTER} AND ($1::bigint IS NULL OR v.id=$1)
+        ORDER BY v.id DESC`, [id]);
+    return rows;
   }
 
   async findAll() {
