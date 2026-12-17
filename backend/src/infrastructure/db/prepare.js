@@ -44,6 +44,10 @@ $$ LANGUAGE plpgsql;
       body text NOT NULL CHECK (length(body) BETWEEN 1 AND 1500),
       sent_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE booking_messages ADD COLUMN IF NOT EXISTS read_at timestamptz,
+      ADD COLUMN IF NOT EXISTS client_id uuid;
+    CREATE UNIQUE INDEX IF NOT EXISTS booking_message_request ON booking_messages (booking_id,sender_id,client_id);
+    CREATE INDEX IF NOT EXISTS booking_messages_unread ON booking_messages (booking_id,sender_id) WHERE read_at IS NULL;
     CREATE INDEX IF NOT EXISTS booking_messages_thread ON booking_messages (booking_id,id);
     CREATE TABLE IF NOT EXISTS favorites (
       user_id bigint REFERENCES users(id) ON DELETE CASCADE,

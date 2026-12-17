@@ -1,7 +1,6 @@
 import { t } from '../../language'
 import { bookingLabel } from '../utils/bookingLabels'
-import { useState } from 'react'
-import { postJson } from '../../infrastructure/http/httpClient'
+import ChatThread from '../components/chat/ChatThread'
 import { useAuth } from '../hooks/useAuth'
 import { useParams } from 'react-router-dom'
 import { useApi, useAction } from '../hooks/useApi'
@@ -17,24 +16,6 @@ export default function BookingSuccessPage() {
 }
 function BookingDetails({ id }) {
   const action = useAction()
-  const [draft, setDraft] = useState('')
-  const [sending, setSending] = useState(false)
-  const [sendError, setSendError] = useState('')
-  async function send(e) {
-    e.preventDefault()
-    if (!draft.trim() || sending) return
-    setSending(true)
-    setSendError('')
-    try {
-      await postJson('/api/bookings/' + b.id + '/messages', { body: draft.trim() })
-      setDraft('')
-      await action.run(async () => true)
-    } catch {
-      setSendError(t('Не вдалося надіслати повідомлення', 'Message not sent'))
-    } finally {
-      setSending(false)
-    }
-  }
   const { data: b, loading, error } = useApi('bookings/' + encodeURIComponent(id), action.version, 10000)
   const other = b?.myRole === 'tenant' ? b.landlord : b?.tenant
   return (
@@ -96,41 +77,7 @@ function BookingDetails({ id }) {
                     {other.phone}
                   </a>
                 )}
-                {!b.messages?.length && (
-                  <p>
-                    {t(
-                      'Уточніть зручне місце й час зустрічі в особистому листуванні.',
-                      'Arrange a meeting time and location here.',
-                    )}
-                  </p>
-                )}
-                <div className="thread-log" role="log">
-                  {b.messages
-                    ?.slice()
-                    .reverse()
-                    .map((m) => (
-                      <div key={m.id} className={m.mine ? 'bubble mine' : 'bubble'}>
-                        <p>{m.body}</p>
-                        <small>
-                          {m.mine ? t('Ви', 'You') : other.fullName} · {formatDateTime(m.sentAt)}
-                        </small>
-                      </div>
-                    ))}
-                </div>
-                {['pending', 'active'].includes(b.status) && (
-                  <form onSubmit={send} className="tools">
-                    <input
-                      value={draft}
-                      maxLength={1500}
-                      disabled={sending}
-                      onChange={(e) => setDraft(e.target.value)}
-                      aria-label={t('Повідомлення', 'Message')}
-                      placeholder={t('Напишіть повідомлення…', 'Write a message…')}
-                    />
-                    <Button disabled={!draft.trim() || sending}>{t('Надіслати', 'Send')}</Button>
-                  </form>
-                )}
-                {sendError && <p role="alert">{sendError}</p>}
+                <ChatThread id={b.id} name={other.fullName || 'ReBi'} />
               </section>
             )}
             {action.error && <p role="alert">{action.error}</p>}

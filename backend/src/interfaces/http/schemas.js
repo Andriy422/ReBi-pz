@@ -30,7 +30,9 @@ const schemas = {
 
   article: z.object({slug:text(100).regex(/^[a-z0-9-]+$/), title:text(160), excerpt:text(400), body:z.array(text(8000)).min(1).max(60), visible:z.boolean()}),
   closeAccount: z.object({email:z.string().email()}),
-  message: z.object({ body: text(1500) }),
+  message: z.object({ body: text(1500), clientId: z.string().uuid().optional() }),
+  messagePage: z.object({ before: id.optional() }),
+  readMessages: z.object({ ids: z.array(id).min(1).max(100) }),
   favorite: z.object({ selected: z.boolean() }),
   googleLogin: z.object({ idToken: z.string().min(10).max(8192), session: z.literal('cookie').optional() }),
   devLogin: z.object({

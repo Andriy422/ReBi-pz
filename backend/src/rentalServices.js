@@ -28,6 +28,7 @@ function rentalServices(database, config, userRepository) {
   return {
     storage,
     referenceRepository,
+    bookingRepository,
     database,
     remind: () => sendReminders(database, notifier),
     expirePending: new lifecycle.ExpirePendingBookings(deps),

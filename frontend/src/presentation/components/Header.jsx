@@ -1,5 +1,6 @@
 import { t } from '../../language'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
+import ChatButton from './chat/ChatButton'
 import { Link, useLocation } from 'react-router-dom'
 import { language, changeLanguage } from '../../language'
 import Button from './Button'
@@ -7,6 +8,12 @@ import { useAuth } from '../hooks/useAuth'
 import { useApi } from '../hooks/useApi'
 import { useAuthModal } from '../hooks/useAuthModal'
 import './Header.css'
+
+const narrow = window.matchMedia('(max-width: 1000px)')
+function subscribe(listener) {
+  narrow.addEventListener('change', listener)
+  return () => narrow.removeEventListener('change', listener)
+}
 
 const links = [
   { label: t('Головна сторінка', 'Home'), to: '/' },
@@ -29,6 +36,8 @@ export default function Header({ dark = false }) {
     const menu = event?.currentTarget?.closest('details')
     if (menu) menu.open = false
   }
+  const mobile = useSyncExternalStore(subscribe, () => narrow.matches)
+  const chat = user && user.role !== 'admin' && <ChatButton key={user.id} closeMenu={close} />
   const secondary = dark ? 'secondary-dark' : 'secondary'
 
   return (
@@ -38,6 +47,7 @@ export default function Header({ dark = false }) {
           <span>Re</span>Bi
         </Link>
 
+        {mobile && chat}
         <button
           type="button"
           className="header__burger"
@@ -79,6 +89,7 @@ export default function Header({ dark = false }) {
               <option value="uk">UA</option>
               <option value="en">EN</option>
             </select>
+            {!mobile && chat}
             {user ? (
               <details
                 className="user-menu"

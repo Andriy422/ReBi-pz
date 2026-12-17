@@ -3,7 +3,7 @@ const { uploadPhotos, uploadDocument } = require('../upload');
 const { schemas, parse } = require('../schemas');
 
 function rentalRoutes(router, services, authenticate) {
-  const { bookings, fleet, admin, referenceRepository, quote, database } = services;
+  const { bookings, bookingRepository, fleet, admin, referenceRepository, quote, database } = services;
   const json = (fn) => async (req, res, next) => {
     try {
       res.json(await fn(req));
@@ -92,16 +92,21 @@ function rentalRoutes(router, services, authenticate) {
   router.post('/bookings', bookings.create);
   router.get('/bookings', bookings.mine);
   router.get('/bookings/:id', bookings.get);
-  router.post('/bookings/:id/messages',json(async ({user,params,body})=>{
-    const {id}=parse(schemas.idParams,params);
-    const message=parse(schemas.message,body);
-    const {rows}=await database.query(`
-      INSERT INTO booking_messages(booking_id,sender_id,body)
-      SELECT id,$2,$3 FROM bookings WHERE id=$1 AND $2 IN (tenant_id,landlord_id)
-      AND status IN ('pending','active') AND (status='active' OR expires_at>now())
-      RETURNING id`,[id,user.id,message.body]);
-    if(!rows.length) throw require('../../../domain/errors').notFound('Листування недоступне');
-    return rows[0];
+  router.get('/chats', authenticate, json(({ user }) => bookingRepository.chats(user.id)));
+  router.get('/chats/unread', authenticate, json(({ user }) => bookingRepository.unread(user.id)));
+  router.get('/bookings/:id/messages', json(({ user, params, query }) => {
+    const { id } = parse(schemas.idParams, params);
+    const { before } = parse(schemas.messagePage, query);
+    return bookingRepository.thread(id, user.id, before);
+  }));
+  router.post('/bookings/:id/messages/read', json(({ user, params, body }) => {
+    const { id } = parse(schemas.idParams, params);
+    const { ids } = parse(schemas.readMessages, body);
+    return bookingRepository.markRead(id, user.id, ids);
+  }));
+  router.post('/bookings/:id/messages', json(({ user, params, body }) => {
+    const { id } = parse(schemas.idParams, params);
+    return bookingRepository.sendMessage(id, user.id, parse(schemas.message, body));
   }));
   router.post('/bookings/:id/cancel', bookings.cancel);
   router.post('/bookings/:id/extend', bookings.extend);

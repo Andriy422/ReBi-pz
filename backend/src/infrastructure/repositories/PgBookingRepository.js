@@ -2,6 +2,9 @@
 // Перетин періодів гарантує exclusion-констрейнт у БД, переходи статусів: умовні UPDATE ... WHERE status = ...
 const { camelRows, camelRow } = require('../db/sql');
 
+const { notFound } = require('../../domain/errors');
+const OPEN_CHAT = "b.status='active' OR (b.status='pending' AND b.expires_at>now())";
+
 class PgBookingRepository {
   constructor({ database }) {
     this.database = database;
@@ -105,11 +108,61 @@ class PgBookingRepository {
     };
   }
 
-  async messages(id, viewerId) {
+  async unread(userId) {
+    const { rows } = await this.database.query(`
+      SELECT count(*)::int AS count FROM booking_messages m JOIN bookings b ON b.id=m.booking_id
+      WHERE $1 IN (b.tenant_id,b.landlord_id) AND m.sender_id<>$1 AND m.read_at IS NULL`, [userId]);
+    return rows[0];
+  }
+
+  async chats(userId) {
+    const { rows } = await this.database.query(`
+      SELECT b.id, u.full_name AS name, COALESCE(v.title_ua,v.brand || ' ' || v.model) AS vehicle,
+        latest.body, latest.sender_id=$1 AS mine, COALESCE(latest.sent_at,b.created_at) AS "updatedAt",
+        (SELECT count(*)::int FROM booking_messages m WHERE m.booking_id=b.id
+          AND m.sender_id<>$1 AND m.read_at IS NULL) AS unread
+      FROM bookings b JOIN vehicles v ON v.id=b.vehicle_id
+      JOIN users u ON u.id=CASE WHEN b.tenant_id=$1 THEN b.landlord_id ELSE b.tenant_id END
+      LEFT JOIN LATERAL (SELECT body,sent_at,sender_id FROM booking_messages
+        WHERE booking_id=b.id ORDER BY id DESC LIMIT 1) latest ON true
+      WHERE $1 IN (b.tenant_id,b.landlord_id) AND (latest.body IS NOT NULL OR ${OPEN_CHAT})
+      ORDER BY "updatedAt" DESC,b.id DESC`, [userId]);
+    return rows;
+  }
+
+  async thread(id, userId, before) {
+    const { rows } = await this.database.query(`
+      SELECT (${OPEN_CHAT}) AS "canSend" FROM bookings b
+      WHERE b.id=$1 AND $2 IN (b.tenant_id,b.landlord_id)`, [id, userId]);
+    if (!rows.length) throw notFound('Листування недоступне');
+    const messages = await this.messages(id, userId, before);
+    return { ...rows[0], messages };
+  }
+
+  async markRead(id, userId, ids) {
+    const { rowCount } = await this.database.query(`
+      UPDATE booking_messages m SET read_at=now() FROM bookings b
+      WHERE b.id=$1 AND m.booking_id=b.id AND $2 IN (b.tenant_id,b.landlord_id)
+        AND m.sender_id<>$2 AND m.read_at IS NULL AND m.id=ANY($3::bigint[])`, [id, userId, ids]);
+    return { updated: rowCount };
+  }
+
+  async sendMessage(id, userId, { body, clientId }) {
+    const { rows } = await this.database.query(`
+      INSERT INTO booking_messages (booking_id,sender_id,body,client_id)
+      SELECT b.id,$2,$3,$4 FROM bookings b WHERE b.id=$1 AND $2 IN (b.tenant_id,b.landlord_id)
+        AND (${OPEN_CHAT}) FOR SHARE
+      ON CONFLICT (booking_id,sender_id,client_id) DO UPDATE SET client_id=EXCLUDED.client_id
+      RETURNING id,body,sent_at AS "sentAt",true AS mine`, [id, userId, body, clientId]);
+    if (!rows.length) throw notFound('Листування недоступне');
+    return rows[0];
+  }
+
+  async messages(id, viewerId, before) {
     const {rows}=await this.database.query(`
-      SELECT m.id,m.sender_id=$2 AS mine,m.body,m.sent_at AS "sentAt"
+      SELECT m.id,m.sender_id=$2 AS mine,m.body,m.read_at IS NOT NULL AS read,m.sent_at AS "sentAt"
       FROM booking_messages m JOIN bookings b ON m.booking_id=b.id
-      WHERE b.id=$1 AND $2 IN (b.tenant_id,b.landlord_id) ORDER BY m.id DESC LIMIT 100`,[id,viewerId]);
+      WHERE b.id=$1 AND $2 IN (b.tenant_id,b.landlord_id) AND ($3::bigint IS NULL OR m.id<$3) ORDER BY m.id DESC LIMIT 100`,[id,viewerId,before]);
     return rows.reverse();
   }
 
