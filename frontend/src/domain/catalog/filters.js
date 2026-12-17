@@ -1,3 +1,4 @@
+import { dailyEquivalent } from './rates.js'
 import { t } from '../../language.js'
 // DOMAIN: чиста логіка фільтрації, сортування та «чипів» каталогу.
 // Не залежить від React і від того, звідки прийшли дані (мок чи API).
@@ -52,7 +53,7 @@ export function applyFilters(models, f) {
     if (f.ranges.length && !f.ranges.includes(getRangeBucket(m.rangeKm))) return false
     if (!isFull(f.speed, SPEED_RANGE) && !inRange(m.maxSpeedKmh, f.speed)) return false
     if (!isFull(f.power, POWER_RANGE) && !inRange(m.powerW, f.power)) return false
-    if (!isFull(f.price, PRICE_RANGE) && !inRange(m.pricePerDay, f.price)) return false
+    if (!isFull(f.price, PRICE_RANGE) && !inRange(dailyEquivalent(m), f.price)) return false
     if (f.maxLoad > 0 && (m.maxLoadKg ?? Infinity) > f.maxLoad) return false
     if (f.batteries.length && !f.batteries.includes(m.batteryType)) return false
     if (f.options.length && !f.options.every((o) => m.options.includes(o))) return false
@@ -67,9 +68,9 @@ export function sortModels(models, sort) {
   switch (sort) {
     case 'newest':return list.sort((a,b)=>b.id-a.id)
     case 'priceAsc':
-      return list.sort((a, b) => a.pricePerDay - b.pricePerDay)
+      return list.sort((a, b) => dailyEquivalent(a) - dailyEquivalent(b))
     case 'priceDesc':
-      return list.sort((a, b) => b.pricePerDay - a.pricePerDay)
+      return list.sort((a, b) => dailyEquivalent(b) - dailyEquivalent(a))
     case 'rangeDesc':
       return list.sort((a, b) => b.rangeKm - a.rangeKm)
     default:

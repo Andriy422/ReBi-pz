@@ -1,3 +1,4 @@
+import { rateLabel } from '../../domain/catalog/rates'
 import { t } from '../../language'
 import Button from './Button'
 import { vehicleTypeLabel } from '../../domain/entities/vehicle'
@@ -26,8 +27,7 @@ function ModelCard({ model }) {
       <div className="model-card__footer">
         <strong>
           {t('від ', 'from ')}
-          {model.pricePerDay}
-          {t(' грн/день', ' UAH/day')}
+          {rateLabel(model)}
         </strong>
         <Button to={`/catalog/${model.id}`}>{t('Забронювати', 'Book now')}</Button>
       </div>

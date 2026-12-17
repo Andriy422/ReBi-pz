@@ -1,3 +1,4 @@
+import { rentalDurations } from '../../../domain/catalog/rates'
 import { t } from '../../../language'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -16,23 +17,9 @@ export default function BookingForm({ model }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [start, setStart] = useState(() => params.get('start') || defaultBookingWindow().start)
-  const durations = [
-    ...(model.pricePerHour ? [1, 2, 3, 4, 6, 8, 12] : []),
-    24,
-    48,
-    72,
-    96,
-    120,
-    144,
-    168,
-    240,
-    336,
-    504,
-    672,
-    720,
-  ]
+  const durations = rentalDurations(model)
   const requested = Number(params.get('hours'))
-  const [hours, setHours] = useState(durations.includes(requested) ? requested : 24)
+  const [hours, setHours] = useState(durations.includes(requested) ? requested : durations.includes(24) ? 24 : durations[0])
   const [pickup, setPickup] = useState(model.stationId || params.get('station') || '')
   const [returnPoint, setReturn] = useState('')
   const [extras, setExtras] = useState([])

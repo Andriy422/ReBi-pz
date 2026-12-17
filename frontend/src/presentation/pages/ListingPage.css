@@ -30,3 +30,48 @@
     grid-template-columns: 1fr;
   }
 }
+
+.listing-layout .required,
+.listing-layout [role="alert"],
+.listing-layout .attempted label:has(:invalid)::after {
+  color: #b42318;
+}
+.listing-layout .attempted :is(input, select, textarea):invalid,
+.listing-layout [aria-invalid="true"] {
+  outline: 2px solid #c32b22;
+  outline-offset: 2px;
+  border-radius: 10px;
+  background-color: #fff5f4;
+}
+.listing-layout .attempted label:has(:invalid)::after {
+  content: 'Заповніть поле коректно';
+  font-size: 14px;
+}
+.listing-layout .attempted label:has(:invalid:placeholder-shown)::after {
+  content: 'Обов’язкове поле';
+}
+html:lang(en) .listing-layout .attempted label:has(:invalid)::after,
+html:lang(en) .listing-layout .attempted label:has(:invalid:placeholder-shown)::after {
+  content: 'Enter a valid value';
+}
+.rate-picker {
+  border: 1px solid #ddcfc1;
+  border-radius: 12px;
+}
+.rate-picker summary {
+  padding: 14px;
+  cursor: pointer;
+}
+.listing-layout .rate-picker label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.listing-layout .rate-picker input {
+  width: 18px;
+  height: 18px;
+  accent-color: #c94b00;
+}

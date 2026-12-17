@@ -1,3 +1,4 @@
+import { claimGuestDraft } from '../../infrastructure/listingDraft'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { postJson } from '../../infrastructure/http/httpClient'
 import { mapUserDto } from '../../infrastructure/mappers/apiMappers'
@@ -29,6 +30,7 @@ export function AuthProvider({ children }) {
 
   const signIn = useCallback(async (idToken) => {
     const user = await container.signInWithGoogle(idToken)
+    claimGuestDraft(user.id)
     revision.current++
     setState({ user, loading: false })
     return user

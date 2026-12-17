@@ -1,3 +1,4 @@
+import { rateLabel } from '../../domain/catalog/rates'
 import { t } from '../../language'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
@@ -149,7 +150,7 @@ export default function CatalogPage() {
             </label>
             {station && (
               <Button variant="secondary" onClick={() => period('station', '')}>
-                {locations.get(Number(station))?.name || t('Точка на карті', 'Map location')} ×
+                {locations.get(Number(station.split(',')[0]))?.name || t('Точка на карті', 'Map location')} ×
               </Button>
             )}
             {district && stations.error && (
@@ -172,8 +173,7 @@ export default function CatalogPage() {
                     <div key={m.id}>
                       <strong>{m.name}</strong>
                       <p>
-                        {m.pricePerDay}
-                        {t(' грн/день', ' UAH/day')}
+                        {rateLabel(m)}
                       </p>
                       <p>
                         {t('Запас ходу · ', 'Range · ')}

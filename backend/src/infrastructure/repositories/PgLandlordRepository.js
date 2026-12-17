@@ -262,6 +262,18 @@ class PgLandlordRepository {
   }
 
   async createStation(ownerId, s) {
+    if (ownerId != null) {
+      const existing = await this.database.query(
+        `SELECT id, name, address, city, district, latitude, longitude, working_hours, is_active
+           FROM rental_stations
+          WHERE owner_id = $1 AND is_active AND lower(trim(address)) = lower(trim($2))
+            AND district IS NOT DISTINCT FROM $3
+            AND abs(latitude - $4) < 0.0001 AND abs(longitude - $5) < 0.0001
+          ORDER BY id LIMIT 1`,
+        [ownerId, s.address, s.district ?? null, s.latitude, s.longitude]
+      );
+      if (existing.rows.length) return camelRow(existing.rows[0]);
+    }
     const { rows } = await this.database.query(
       `INSERT INTO rental_stations (owner_id, name, address, city, latitude, longitude, working_hours, district)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)

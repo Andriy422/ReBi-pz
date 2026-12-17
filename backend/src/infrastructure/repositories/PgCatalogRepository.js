@@ -37,6 +37,8 @@ function toCatalogItem(r) {
     minAge: num(r.min_driver_age),
     pricePerDay: num(r.price_day),
     pricePerHour: num(r.price_hour),
+    pricePerWeek: num(r.price_week),
+    pricePerMonth: num(r.price_month),
     popularity: num(r.popularity) ?? 0,
     available: Boolean(r.available),
   };
@@ -60,11 +62,11 @@ const SELECT = `
          o.range_km, o.max_speed_kmh, o.power_watts, o.battery_capacity_wh,
          o.max_payload_kg, o.vehicle_weight_kg, o.battery_type::text AS battery_type,
          o.has_luggage_rack, o.has_child_seat, o.has_second_battery,
-         t.price_day, t.price_hour,
+         t.price_day, t.price_hour, t.price_week, t.price_month,
          COUNT(b.id)::int AS popularity
     FROM vehicles v
     JOIN vehicle_options o ON o.vehicle_id = v.id
-    JOIN vehicle_tariffs t ON t.vehicle_id = v.id AND t.price_day IS NOT NULL
+    JOIN vehicle_tariffs t ON t.vehicle_id = v.id
     LEFT JOIN bookings b   ON b.vehicle_id = v.id AND b.status IN ('active', 'completed')
    WHERE v.moderation_status IN ('approved','published')
      AND NOT v.is_blocked

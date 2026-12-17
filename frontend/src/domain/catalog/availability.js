@@ -1,5 +1,5 @@
 export function availableFor(model, start, hours, station) {
-  if (station && model.stationId !== Number(station)) return false
+  if (station && !String(station).split(',').includes(String(model.stationId))) return false
   if (!start) return true
   const from = Date.parse(start)
   if (hours == null) {

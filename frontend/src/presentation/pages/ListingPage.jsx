@@ -1,5 +1,9 @@
-import { findPickup } from '../../infrastructure/geocode'
-import { useEffect, useState, lazy, Suspense } from 'react'
+import { listingKey, removeDraft } from '../../infrastructure/listingDraft'
+import { useListingDraft } from '../hooks/useListingDraft'
+import { rates } from '../../domain/catalog/rates'
+import { validAddress, pinAddress } from '../../domain/catalog/pickup'
+import PickupPicker from '../components/account/PickupPicker'
+import { useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import DistrictSelect from '../components/DistrictSelect'
 import { t } from '../../language'
@@ -11,56 +15,38 @@ import { useAction, useApi } from '../hooks/useApi'
 import { postJson } from '../../infrastructure/http/httpClient'
 import './ListingPage.css'
 
-const PickupMap = lazy(() => import('../components/account/PickupMap'))
+function Required({ children }) {
+  return <span>{children} <b className="required" aria-hidden="true">*</b></span>
+}
 
-function ListingForm({ vehicle: v = {} }) {
+function ListingForm({ vehicle, draftKey, reset }) {
   const { user, saveProfile } = useAuth()
   const { openLogin } = useAuthModal()
   const stations = useApi('stations')
   const action = useAction()
-  const [point, setPoint] = useState(null)
-  const [address, setAddress] = useState('')
-  const [hint, setHint] = useState('')
-  useEffect(() => {
-    if (point || address.trim().length < 4) return
-    const controller = new AbortController()
-    const timer = setTimeout(async () => {
-      const timeout = setTimeout(() => controller.abort(), 8000)
-      try {
-        const result = await findPickup(address, controller.signal)
-        if (controller.signal.aborted) return
-        if (result) setPoint(result)
-        else setHint(t('Адресу не знайдено. Уточніть її або натисніть на карту.', 'Address not found. Edit it or click the map.'))
-      } catch {
-        if (active) setHint(t('Пошук недоступний. Позначте місце на карті.', 'Search unavailable. Click the map to select a point.'))
-      } finally {
-        clearTimeout(timeout)
-      }
-    }, 700)
-    let active = true
-    return () => {
-      active = false
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [address, point])
-
-  function changeAddress(value) {
-    setAddress(value)
-    setPoint(null)
-    setHint(value.trim().length >= 4 ? t('Шукаємо адресу…', 'Searching…') : '')
-  }
-  const [station, setStation] = useState(String(v.currentStationId || ''))
+  const { initial, save, change, photoInput, failed, restoring, saving } = useListingDraft(draftKey)
+  const v = { ...vehicle, ...initial.fields }
+  const [point, setPoint] = useState(initial.point ?? null)
+  const [address, setAddress] = useState(v.address ?? '')
+  const [district, setDistrict] = useState(v.district ?? '')
+  const updatePoint = useCallback((next, clearAddress = false) => {
+    setPoint(next)
+    if (clearAddress) setAddress('')
+    save({ point: next, ...(clearAddress && { fields: { address: '' } }) })
+  }, [save])
+  const [station, setStation] = useState(initial.station ?? String(v.currentStationId || 'new'))
+  const [attempted, setAttempted] = useState(false)
+  const [selected, setSelected] = useState(() => initial.selected ?? rates.filter(([unit]) => v['price' + unit]).map(([unit]) => unit))
   const location = stations.data?.find((s) => s.id === Number(station))
   const needsDistrict = location?.ownerId && location.ownerId === user?.id && !location.district
   const [saved, setSaved] = useState(null)
   const [photoError, setPhotoError] = useState(false)
   const [problem, setProblem] = useState('')
-  function number(name, label, max, required = true) {
+  function number(name, label, max) {
     return (
       <label>
-        {label}
-        <input name={name} type="number" min="1" max={max} required={required} defaultValue={v[name] ?? ''} />
+        <Required>{label}</Required>
+        <input name={name} type="number" min="1" max={max} placeholder=" " required defaultValue={v[name] ?? ''} />
       </label>
     )
   }
@@ -70,11 +56,19 @@ function ListingForm({ vehicle: v = {} }) {
       openLogin()
       return
     }
+    if (restoring || saving) return
     const form = event.currentTarget
     const data = new FormData(form)
     const f = Object.fromEntries(data)
     const photos = data.getAll('photos').filter((file) => file.size)
     setProblem('')
+    setAttempted(true)
+    const first = form.querySelector(':invalid, [data-invalid="true"]')
+    if (first) {
+      first.focus({ preventScroll: true })
+      first.scrollIntoView({ block: 'center' })
+      return
+    }
     if (
       photos.length > 10 ||
       photos.some((file) => file.size > 5 * 1024 * 1024) ||
@@ -84,19 +78,17 @@ function ListingForm({ vehicle: v = {} }) {
         t('До 10 фото, кожне до 5 МБ, разом до 11 МБ.', 'Up to 10 images, 5 MB each, 11 MB total.'),
       )
     }
-    if (station === 'new' && !point)
-      return setProblem(t('Позначте місце зустрічі на карті', 'Select a meeting point on the map'))
     await action.run(async () => {
       if (user.role === 'tenant') await saveProfile()
       let currentStationId = Number(station)
-      if (needsDistrict) {
+      if (needsDistrict && f.district) {
         await postJson('/api/landlord/stations/' + currentStationId, { district: f.district })
       }
       if (station === 'new') {
         const created = await postJson('/api/landlord/stations', {
-          name: form.elements.district.selectedOptions[0].text,
-          address: f.address.trim(),
-          district: f.district,
+          name: f.district ? form.elements.district.selectedOptions[0].text : t('Львів', 'Lviv'),
+          address: f.address.trim() || undefined,
+          district: f.district || undefined,
           ...point,
         })
         currentStationId = created.id
@@ -117,6 +109,7 @@ function ListingForm({ vehicle: v = {} }) {
       const base = '/api/landlord/vehicles'
       const result = await postJson(v.id ? base + '/' + v.id : base, body)
       const listing = result.vehicle || result
+      removeDraft(draftKey)
       if (photos.length) {
         const upload = new FormData()
         photos.forEach((photo) => upload.append('photos', photo))
@@ -173,19 +166,30 @@ function ListingForm({ vehicle: v = {} }) {
   return (
     <div className="listing-layout">
       <h1>{v.id ? t('Редагувати оголошення', 'Edit listing') : t('Нове оголошення', 'New listing')}</h1>
-      <form onSubmit={submit} className="stack">
+      {Object.keys(initial).length > 0 ? (
+        <div className="tools">
+          <small>{t('Чернетку відновлено', 'Draft restored')}</small>
+          <Button type="button" variant="secondary" disabled={action.busy} onClick={reset}>
+            {t('Скинути чернетку', 'Discard draft')}
+          </Button>
+        </div>
+      ) : null}
+      {failed && <p role="alert">{t('Не вдалося зберегти або відновити всі дані. Перевірте поля й фото.',
+        'Some changes could not be saved or restored. Check the fields and photos.')}</p>}
+      <form noValidate onChange={change} onSubmit={submit} className={attempted ? 'stack attempted' : 'stack'}>
+        <small><b className="required">*</b> {t('Обов’язкові поля', 'Required fields')}</small>
         <section className="panel">
           <h2>{t('Про транспорт', 'Vehicle details')}</h2>
           <label>
-            {t('Тип транспорту', 'Vehicle type')}
-            <select name="type" defaultValue={v.type}>
+            <Required>{t('Тип транспорту', 'Vehicle type')}</Required>
+            <select required name="type" defaultValue={v.type}>
               <option value="ebike">{t('Електровелосипед', 'E-bike')}</option>
               <option value="emoped">{t('Електромопед', 'Electric moped')}</option>
             </select>
           </label>
           <div className="fields">
             <label>
-              {t('Марка', 'Brand')}
+              <Required>{t('Марка', 'Brand')}</Required>
               <input
                 name="brand"
                 required
@@ -196,7 +200,7 @@ function ListingForm({ vehicle: v = {} }) {
               />
             </label>
             <label>
-              {t('Модель', 'Model')}
+              <Required>{t('Модель', 'Model')}</Required>
               <input
                 name="model"
                 required
@@ -221,7 +225,12 @@ function ListingForm({ vehicle: v = {} }) {
           </label>
           <label>
             {t('Фото транспорту · за бажанням', 'Vehicle photos · optional')}
-            <input type="file" multiple name="photos" accept="image/png,image/jpeg,image/webp" />
+            <input ref={photoInput} disabled={restoring || saving} type="file" multiple name="photos" accept="image/png,image/jpeg,image/webp" />
+            {(restoring || saving) && (
+              <small role="status">
+                {restoring ? t('Відновлюємо фото…', 'Restoring photos…') : t('Зберігаємо фото…', 'Saving photos…')}
+              </small>
+            )}
           </label>
           <div className="fields">
             {number('rangeKm', t('Запас ходу, км', 'Range, km'), 500)}
@@ -229,8 +238,8 @@ function ListingForm({ vehicle: v = {} }) {
             {number('powerWatts', t('Потужність, Вт', 'Power, W'), 20000)}
             {number('maxPayloadKg', t('Навантаження, кг', 'Max load, kg'), 500)}
             <label>
-              {t('Батарея', 'Battery')}
-              <select name="batteryType" defaultValue={v.batteryType}>
+              <Required>{t('Батарея', 'Battery')}</Required>
+              <select required name="batteryType" defaultValue={v.batteryType}>
                 <option value="removable">{t('Знімна', 'Removable')}</option>
                 <option value="non_removable">{t('Вбудована', 'Fixed')}</option>
               </select>
@@ -240,19 +249,22 @@ function ListingForm({ vehicle: v = {} }) {
         <section className="panel">
           <h2>{t('Місце передачі', 'Meeting point')}</h2>
           <label>
-            {t('Де забрати транспорт?', 'Where can the renter pick it up?')}
+            <Required>{t('Де забрати транспорт?', 'Where can the renter pick it up?')}</Required>
             <select
               required
               value={station}
               onChange={(e) => {
                 setStation(e.target.value)
-                changeAddress('')
+                setPoint(null)
+                setAddress('')
+                setDistrict('')
+                save({ station: e.target.value, point: null, fields: { address: '', district: '' } })
               }}
             >
-              <option value="">{t('Оберіть місце', 'Select location')}</option>
               <option value="new">{t('+ Вказати своє місце на карті', '+ Select a new point on the map')}</option>
               {stations.data
-                ?.filter((s) => !s.ownerId || s.ownerId === user?.id)
+                ?.filter((s) => (!s.ownerId || s.ownerId === user?.id) &&
+                  (validAddress(s.address) || s.address === pinAddress(s) || s.id === v.currentStationId))
                 .map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} · {s.address}
@@ -260,54 +272,45 @@ function ListingForm({ vehicle: v = {} }) {
                 ))}
             </select>
           </label>
-          {(station === 'new' || needsDistrict) && (
-            <label key={station}>
-              {t('Район Львова', 'Lviv district')}
-              <DistrictSelect required />
-              {needsDistrict && (
-                <small>
-                  {t(
-                    'Район збережеться для всіх оголошень із цією локацією.',
-                    'This district applies to all listings at this location.',
-                  )}
-                </small>
-              )}
+          {needsDistrict && (
+            <label>
+              {t('Район Львова (необов’язково)', 'Lviv district (optional)')}
+              <DistrictSelect value={district} onChange={(e) => setDistrict(e.target.value)} />
             </label>
           )}
-          {station === 'new' && (
-            <>
-              <p>
-                {t(
-                  'Місце зустрічі буде публічним. Введіть адресу у Львові. Щоб уточнити місце, натисніть на карту.',
-                  'The meeting point will be public. Enter a Lviv address. Click the map to adjust the pin.',
-                )}
-              </p>
-              <label>
-                {t('Адреса', 'Address')}
-                <input
-                  required
-                  name="address"
-                  maxLength={255}
-                  value={address}
-                  placeholder={t('Наприклад, Генерала Чупринки 103', 'Example: Henerala Chuprynky 103')}
-                  onChange={(e) => changeAddress(e.target.value)}
-                />
-              </label>
-              <small role="status">{point ? t('Місце позначено ✓', 'Location selected ✓') : hint}</small>
-              <Suspense fallback={<p>…</p>}>
-                <PickupMap point={point} select={setPoint} />
-              </Suspense>
-            </>
-          )}
+          {station === 'new' && <PickupPicker point={point} setPoint={updatePoint} attempted={attempted}
+            address={address} setAddress={setAddress} district={district} setDistrict={setDistrict} />}
         </section>
         <section className="panel">
           <h2>{t('Вартість оренди', 'Rental rates')}</h2>
-          <p>{t('Обов’язковий лише тариф за добу.', 'Only the daily rate is required.')}</p>
+          <details className="rate-picker">
+            <summary data-invalid={!selected.length} aria-invalid={attempted && !selected.length}>
+              <Required>{t('Оберіть один або кілька тарифів', 'Choose one or more rates')}</Required>
+              {selected.length > 0 && ' · ' + selected.length}
+            </summary>
+            {rates.map(([unit, title]) => (
+              <label key={unit}>
+                <input type="checkbox" checked={selected.includes(unit)}
+                  onChange={(e) => {
+                    const next = e.target.checked ? [...selected, unit] : selected.filter((item) => item !== unit)
+                    setSelected(next)
+                    save({ selected: next })
+                  }} />
+                {title}
+              </label>
+            ))}
+          </details>
+          {attempted && !selected.length && <small role="alert">{t('Оберіть хоча б один тариф', 'Select at least one rate')}</small>}
           <div className="fields">
-            {number('priceDay', t('грн за добу', 'UAH per day'), 1000000)}
-            {number('priceHour', t('грн за годину', 'UAH per hour'), 1000000, false)}
-            {number('priceWeek', t('грн за тиждень', 'UAH per week'), 1000000, false)}
-            {number('priceMonth', t('грн за місяць', 'UAH per month'), 1000000, false)}
+            {rates.map(([unit, , label]) => (
+              <div hidden={!selected.includes(unit)} key={unit}>
+                <label>
+                  <Required>{label}</Required>
+                  <input type="number" name={'price' + unit} min="0.01" step="0.01" max="1000000"
+                    disabled={!selected.includes(unit)} placeholder=" " required defaultValue={v['price' + unit] ?? ''} />
+                </label>
+              </div>
+            ))}
           </div>
           {user?.role === 'tenant' && (
             <small>
@@ -323,7 +326,7 @@ function ListingForm({ vehicle: v = {} }) {
               {t('Увійти для публікації', 'Sign in to publish')}
             </Button>
           ) : (
-            <Button type="submit" disabled={action.busy}>
+            <Button type="submit" disabled={action.busy || restoring || saving}>
               {action.busy
                 ? t('Зберігаємо…', 'Saving…')
                 : v.id
@@ -341,6 +344,12 @@ export default function ListingPage() {
   const [params] = useSearchParams()
   const { user, loading } = useAuth()
   const id = params.get('edit')
+  const draftKey = listingKey(user?.id, id)
+  const [version, setVersion] = useState(0)
+  function reset() {
+    removeDraft(draftKey)
+    setVersion((n) => n + 1)
+  }
   const current = useApi(id && user?.role === 'landlord' ? 'landlord/vehicles/' + encodeURIComponent(id) : null)
   return (
     <PageLayout>
@@ -352,7 +361,7 @@ export default function ListingPage() {
         ) : id && !current.data ? (
           <p role="alert">{t('Оголошення недоступне', 'Listing unavailable')}</p>
         ) : (
-          <ListingForm key={id || 'new'} vehicle={current.data || {}} />
+          <ListingForm key={draftKey + ':' + version} draftKey={draftKey} reset={reset} vehicle={current.data || {}} />
         )}
       </div>
     </PageLayout>

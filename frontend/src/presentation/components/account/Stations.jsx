@@ -1,3 +1,4 @@
+import { validAddress } from '../../../domain/catalog/pickup'
 import DistrictSelect from '../DistrictSelect'
 import { t } from '../../../language'
 import Button from '../Button'
@@ -9,6 +10,12 @@ export default function Stations({ scope = 'landlord' }) {
   async function create(e) {
     e.preventDefault()
     const form = e.currentTarget
+    const address = form.elements.address
+    if (!validAddress(address.value)) {
+      address.setCustomValidity(t('Вкажіть вулицю й номер будинку', 'Enter a street and house number'))
+      address.reportValidity()
+      return
+    }
     const data = Object.fromEntries(new FormData(form))
     if (
       await action.post(scope + '/stations', {
@@ -29,7 +36,7 @@ export default function Stations({ scope = 'landlord' }) {
         </label>
         <label>
           {t('Адреса', 'Address')}
-          <input required name="address" />
+          <input required name="address" autoComplete="off" maxLength={255} onInput={(e) => e.target.setCustomValidity('')} />
         </label>
         <label>
           {t('Район Львова', 'Lviv district')}
@@ -38,11 +45,11 @@ export default function Stations({ scope = 'landlord' }) {
         <div className="fields">
           <label>
             {t('Широта', 'Latitude')}
-            <input required type="number" name="latitude" min="-90" max="90" step="any" />
+            <input required type="number" name="latitude" min="49.74" max="49.95" step="any" />
           </label>
           <label>
             {t('Довгота', 'Longitude')}
-            <input required type="number" name="longitude" min="-180" max="180" step="any" />
+            <input required type="number" name="longitude" min="23.85" max="24.2" step="any" />
           </label>
         </div>
         <Button disabled={action.busy}>{t('Додати', 'Add')}</Button>

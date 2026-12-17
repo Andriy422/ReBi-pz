@@ -1,3 +1,4 @@
+import { rateLabel } from '../../domain/catalog/rates'
 import { t } from '../../language'
 import { Link, useParams, useLocation } from 'react-router-dom'
 import PageLayout from '../components/PageLayout'
@@ -67,8 +68,7 @@ export default function VehiclePage() {
                 <h1>{model.name}</h1>
                 <p className="vehicle__price">
                   {t('від ', 'from ')}
-                  {model.pricePerDay}
-                  {t(' грн/день', ' UAH/day')}
+                  {rateLabel(model, true)}
                 </p>
                 {user?.id !== model.ownerId && model.inRental && (
                   <strong>
@@ -112,8 +112,7 @@ export default function VehiclePage() {
                   .slice(0, 3)
                   .map((m) => (
                     <Link key={m.id} to={'/catalog/' + m.id + search}>
-                      {m.name} · {m.pricePerDay}
-                      {t(' грн/день ↗', ' UAH/day ↗')}
+                      {m.name} · {rateLabel(m)} ↗
                     </Link>
                   ))}
               </div>

@@ -2,7 +2,7 @@ import { t } from '../../language'
 import { useNavigate } from 'react-router-dom'
 import { defaultDistrict } from '../../domain/catalog/location'
 import DistrictSelect from './DistrictSelect'
-import { defaultBookingWindow } from '../utils/datetime'
+import { defaultBookingWindow, toLocalInputValue } from '../utils/datetime'
 import Button from './Button'
 import './Hero.css'
 
@@ -10,6 +10,9 @@ export default function Hero() {
   const navigate = useNavigate()
   function search(e) {
     e.preventDefault()
+    const start = e.currentTarget.elements.start
+    start.min = toLocalInputValue(new Date())
+    if (!start.reportValidity()) return
     navigate('/catalog?' + new URLSearchParams(new FormData(e.currentTarget)))
   }
   return (
@@ -41,7 +44,10 @@ export default function Hero() {
         </label>
         <label className="search__field">
           <span>{t('Початок', 'Pick-up time')}</span>
-          <input type="datetime-local" name="start" defaultValue={defaultBookingWindow().start} required />
+          <input type="datetime-local" name="start"
+            min={toLocalInputValue(new Date())}
+            onFocus={(e) => { e.target.min = toLocalInputValue(new Date()) }}
+            defaultValue={defaultBookingWindow().start} required />
         </label>
         <label className="search__field">
           <span>{t('Локація', 'Location')}</span>

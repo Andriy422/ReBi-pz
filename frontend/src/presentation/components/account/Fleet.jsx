@@ -1,3 +1,4 @@
+import { rateLabel } from '../../../domain/catalog/rates'
 import { t } from '../../../language'
 import { useState } from 'react'
 import Button from '../Button'
@@ -89,8 +90,7 @@ export default function Fleet() {
           <article className="panel" key={v.id}>
             {v.coverUrl && <img className="fleet-cover" src={v.coverUrl} alt={v.model} />}
             <h3>
-              {v.brand} {v.model} · {v.priceDay}
-              {t(' грн/день', ' UAH/day')}
+              {v.brand} {v.model} · {rateLabel(v, true)}
             </h3>
             <p>
               {v.isBlocked

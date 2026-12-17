@@ -1,3 +1,4 @@
+import { rateLabel } from '../../../domain/catalog/rates'
 import { t } from '../../../language'
 import { useApi, useAction } from '../../hooks/useApi'
 import { useCatalog } from '../../hooks/useCatalog'
@@ -22,8 +23,7 @@ export default function Favorites() {
       {saved.map((m) => (
         <article className="panel" key={m.id}>
           <h3>
-            {m.name} · {m.pricePerDay}
-            {t(' грн/день', ' UAH/day')}
+            {m.name} · {rateLabel(m)}
           </h3>
           <div className="tools">
             <Button to={'/catalog/' + m.id}>{t('Переглянути', 'View')}</Button>

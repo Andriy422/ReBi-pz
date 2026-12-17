@@ -50,6 +50,8 @@
 (`pickupStationId`, `returnStationId`, `acceptsDriverRequirements` лише для `/bookings`.)
 Відповідь `/quote`: `rentalAmount, accessoriesAmount, totalAmount, days, hours, available, accessoryItems[]`.
 
+Достатньо будь-якого одного тарифу або їх комбінації. Каталог повертає поля `pricePerHour`, `pricePerDay`, `pricePerWeek`, `pricePerMonth`. Для відсутніх тарифів значення дорівнює `null`.
+
 Правила вартості: погодинна оренда до 24 год (не дорожче за добу); подобова бере найвигіднішу комбінацію доба/тиждень/місяць; довгострокова від 30 днів; аксесуари `per_day` множаться на кількість діб.
 
 ## Профіль
@@ -85,7 +87,7 @@
 | `POST /landlord/vehicles/:id/tariffs` | Тарифи |
 | `POST /landlord/vehicles/:id/photos` | multipart, поле `photos` (до 10, JPEG/PNG/WebP, ≤5 МБ) |
 | `POST /landlord/vehicles/:id/documents` | multipart: `docType=registration\|purchase_receipt\|other`, `file` (PDF/зображення ≤10 МБ) |
-| `GET/POST /landlord/stations`, `POST /landlord/stations/:id` | Свої станції видачі |
+| `GET/POST /landlord/stations`, `POST /landlord/stations/:id` | Свої станції видачі. Для нової точки у Львові достатньо назви та координат. Без адреси API підставить координати. Введена адреса має містити назву вулиці та номер будинку. |
 | `GET /landlord/bookings` | Заявки на мій транспорт |
 | `POST /landlord/bookings/:id/confirm` | Підтвердити заявку |
 | `POST /landlord/bookings/:id/handover` | Власник позначає видачу в межах підтвердженого періоду. Повторна видача до повернення заборонена. |

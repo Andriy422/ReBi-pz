@@ -14,6 +14,7 @@ const id = z.coerce.number().int().positive();
 const iso = z.string().datetime({ offset: true });
 const bool = z.enum(['true', 'false']).transform((v) => v === 'true');
 const text = (max) => z.string().trim().min(1).max(max);
+const address = text(255).min(5).regex(/\p{L}{3}/u, 'Вкажіть назву вулиці').regex(/\d/, 'Вкажіть номер будинку');
 const price = z.number().positive().max(1_000_000);
 
 const pagination = { page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(50).default(12) };
@@ -110,20 +111,23 @@ const schemas = {
   station: z.object({
     district,
     name: text(150),
-    address: text(255),
+    address: address.optional(),
     city: text(100).optional(),
-    latitude: z.number().min(-90).max(90),
-    longitude: z.number().min(-180).max(180),
+    latitude: z.number().min(49.74).max(49.95),
+    longitude: z.number().min(23.85).max(24.2),
     workingHours: z.record(z.any()).optional(),
-  }),
+  }).transform((s) => ({
+    ...s,
+    address: s.address ?? [s.latitude, s.longitude].map((n) => n.toFixed(5)).join(', '),
+  })),
   stationUpdate: z
     .object({
       district,
       name: text(150).optional(),
-      address: text(255).optional(),
+      address: address.optional(),
       city: text(100).optional(),
-      latitude: z.number().min(-90).max(90).optional(),
-      longitude: z.number().min(-180).max(180).optional(),
+      latitude: z.number().min(49.74).max(49.95).optional(),
+      longitude: z.number().min(23.85).max(24.2).optional(),
       workingHours: z.record(z.any()).optional(),
       isActive: z.boolean().optional(),
     })

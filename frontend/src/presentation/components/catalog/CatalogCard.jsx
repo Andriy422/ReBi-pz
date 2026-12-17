@@ -1,3 +1,4 @@
+import { rateLabel } from '../../../domain/catalog/rates'
 import { t } from '../../../language'
 import { Link } from 'react-router-dom'
 import VehicleArt from '../VehicleArt'
@@ -65,8 +66,7 @@ export default function CatalogCard({
       <div className="ccard__buy">
         <strong>
           {t('від ', 'from ')}
-          {model.pricePerDay}
-          {t(' грн/день', ' UAH/day')}
+          {rateLabel(model)}
         </strong>
         {!model.available && <small>{model.inRental?t('В оренді','On rent'):t('Заброньовано','Reserved')}</small>}
         <Button to={`/catalog/${model.id}?${query}`}>{t('Забронювати', 'Book now')}</Button>

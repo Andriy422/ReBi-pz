@@ -47,6 +47,8 @@ export function mapCatalogDto(dto) {
     minAge: toNumber(dto.minAge),
     pricePerDay: toNumber(dto.pricePerDay),
     pricePerHour: toNumber(dto.pricePerHour),
+    pricePerWeek: toNumber(dto.pricePerWeek),
+    pricePerMonth: toNumber(dto.pricePerMonth),
     popularity: toNumber(dto.popularity) ?? 0,
     available: dto.available ?? true,
   })

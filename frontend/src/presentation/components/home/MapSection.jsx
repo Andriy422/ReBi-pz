@@ -1,5 +1,6 @@
+import { publicPickups } from '../../../domain/catalog/pickup'
 import { t } from '../../../language'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -11,8 +12,9 @@ export default function MapSection() {
   const root = useRef(null)
   const map = useRef(null)
   const [message, setMessage] = useState('')
-  const { data, error } = useApi('stations')
-  const { models } = useCatalog()
+  const stations = useApi('stations')
+  const { models, loading, error } = useCatalog()
+  const data = useMemo(() => stations.data && publicPickups(stations.data, models), [stations.data, models])
   useEffect(() => {
     if (!data?.length) return
     const view = L.map(root.current, { scrollWheelZoom: false })
@@ -25,7 +27,7 @@ export default function MapSection() {
     view.fitBounds(coords, { maxZoom: 15, padding: [32, 32] })
     data.forEach((s, i) => {
       const link = document.createElement('a')
-      link.href = '/catalog?station=' + s.id
+      link.href = '/catalog?station=' + s.ids.join(',')
       link.textContent = s.name + t(' · переглянути транспорт →', ' · view vehicles →')
       L.circleMarker(coords[i], { radius: 11, color: '#fff', fillColor: '#ff6b1a', fillOpacity: 1 })
         .addTo(view)
@@ -63,8 +65,8 @@ export default function MapSection() {
         <h2>{t('Де забрати транспорт', 'Pick-up locations')}</h2>
         <p>{t('Оберіть локацію у Львові', 'Choose a location in Lviv')}</p>
       </header>
-      {error || !data?.length ? (
-        <p>{!error && !data ? t('Завантаження…', 'Loading…') : t('Локації недоступні', 'Stations unavailable')}</p>
+      {error || stations.error || !data?.length ? (
+        <p>{loading || stations.loading ? t('Завантаження…', 'Loading…') : t('Немає доступних локацій', 'No locations available')}</p>
       ) : (
         <>
           <div ref={root} className="station-map" aria-label={t('Карта локацій', 'Location map')} />
@@ -80,9 +82,9 @@ export default function MapSection() {
                 {s.name} · {s.address}
               </h3>
               <div className="tools">
-                <Link className="btn btn--primary" to={'/catalog?station=' + s.id}>
+                <Link className="btn btn--primary" to={'/catalog?station=' + s.ids.join(',')}>
                   {t('Доступно · ', 'Available · ')}
-                  {models.filter((m) => m.available && m.stationId === s.id).length}
+                  {s.count}
                 </Link>
                 <a
                   target="_blank"

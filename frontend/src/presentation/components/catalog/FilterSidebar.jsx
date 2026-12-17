@@ -180,7 +180,7 @@ export default function FilterSidebar({ filters, onChange, brands, total, onRese
         </div>
       </Group>
 
-      <Group title={t('Ціна за добу', 'Daily price')}>
+      <Group title={t('Ціна в перерахунку на добу', 'Daily equivalent')}>
         <DualRangeSlider
           {...PRICE_RANGE}
           value={filters.price}
