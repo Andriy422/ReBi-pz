@@ -3,19 +3,6 @@ import { useState } from 'react'
 import Button from '../Button'
 import { useApi, useAction } from '../../hooks/useApi'
 
-function Evidence({ id }) {
-  const docs = useApi('admin/vehicles/' + id + '/documents')
-  return (
-    <div className="tools">
-      {docs.data?.map((d) => (
-        <a key={d.id} href={'/api/admin/documents/' + d.id} target="_blank" rel="noreferrer">
-          {d.originalName || t('Документ', 'Document')} ↗
-        </a>
-      ))}
-    </div>
-  )
-}
-
 export default function Admin({ users = false, vehicles = false }) {
   const [page, setPage] = useState(1)
   const [query, setQuery] = useState('')
@@ -99,9 +86,7 @@ export default function Admin({ users = false, vehicles = false }) {
               {item.powerWatts}
               {t(' Вт · ', ' W · ')}
               {item.photosCount}
-              {t(' фото · ', ' photos · ')}
-              {item.documentsCount}
-              {t(' документів', ' documents')}
+              {t(' фото', ' photos')}
             </p>
             <div className="tools">
               {item.photos.map((url) => (
@@ -110,7 +95,6 @@ export default function Admin({ users = false, vehicles = false }) {
                 </a>
               ))}
             </div>
-            <Evidence id={item.id} />
             <div className="tools">
               <Button
                 disabled={action.busy}

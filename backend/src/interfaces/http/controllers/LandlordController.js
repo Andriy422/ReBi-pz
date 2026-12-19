@@ -53,12 +53,6 @@ class LandlordController {
     res.status(204).end();
   });
 
-  addDocument = run(async (req, res) => {
-    const { id } = parse(schemas.idParams, req.params);
-    const { docType } = parse(schemas.docType, req.body);
-    res.status(201).json(await this.uc.addVehicleDocument.execute({ user: req.user, id, docType, file: req.file }));
-  });
-
   listStations = run(async (req, res) => res.json(await this.uc.manageStations.list({ user: stationOwner(req.user) })));
 
   createStation = run(async (req, res) => res.status(201).json(await this.uc.manageStations.create({ user: stationOwner(req.user), input: parse(schemas.station, req.body) })));

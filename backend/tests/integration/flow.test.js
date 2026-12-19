@@ -126,7 +126,7 @@ test('повний сценарій оренди', { skip }, async (t) => {
     assert.strictEqual(r.status, 404);
   });
 
-  await t.test('фото та документи (перевірка реального типу файлу)', async () => {
+  await t.test('фото та повторна модерація (перевірка реального типу файлу)', async () => {
     let f = new FormData(); f.append('photos', new Blob([Buffer.from('not an image at all, just text')], { type: 'image/png' }), 'fake.png');
     let r = await call('POST', `/api/landlord/vehicles/${vehicleId}/photos`, { as: landlord, form: f });
     assert.strictEqual(r.status, 400, 'підроблений PNG має відхилятись');
@@ -146,13 +146,18 @@ test('повний сценарій оренди', { skip }, async (t) => {
     // Стара черга містить записи pending. Перевіряємо відхилення через API та повторну подачу.
     await database.query("UPDATE vehicles SET moderation_status='pending' WHERE id=$1", [vehicleId]);
     const rejected = await call('POST', `/api/admin/vehicles/${vehicleId}/reject`, {
-      as: admin, body: { comment: 'Додайте документ' },
+      as: admin, body: { comment: 'Додайте чіткіше фото' },
     });
     expectOk(rejected);
     assert.equal(rejected.body.moderationStatus, 'rejected');
-    f = new FormData(); f.append('docType', 'purchase_receipt'); f.append('file', new Blob([PDF], { type: 'application/pdf' }), 'check.pdf');
-    r = await call('POST', `/api/landlord/vehicles/${vehicleId}/documents`, { as: landlord, form: f });
+    f = new FormData();
+    f.append('photos', new Blob([PNG], { type: 'image/png' }), 'updated.png');
+    r = await call('POST', `/api/landlord/vehicles/${vehicleId}/photos`, { as: landlord, form: f });
     expectOk(r, 201);
+    const resubmitted = await call('GET', `/api/landlord/vehicles/${vehicleId}`, { as: landlord });
+    expectOk(resubmitted);
+    assert.strictEqual(resubmitted.body.moderationStatus, 'pending');
+    assert.strictEqual(resubmitted.body.moderationComment, null);
   });
 
   await t.test('модерація: до схвалення транспорту в каталозі немає', async () => {
@@ -166,13 +171,24 @@ test('повний сценарій оренди', { skip }, async (t) => {
     r = await call('POST', `/api/admin/vehicles/${vehicleId}/approve`, { as: admin });
     expectOk(r);
 
-    const docs = await call('GET', `/api/admin/vehicles/${vehicleId}/documents`, { as: admin });
-    expectOk(docs);
-    const file = await fetch(`${base}/api/admin/documents/${docs.body[0].id}`, { headers: { cookie: admin.cookie } });
-    assert.strictEqual(file.status, 200);
-    assert.strictEqual(file.headers.get('content-type').startsWith('application/pdf'), true);
-    assert.deepEqual(Buffer.from(await file.arrayBuffer()), PDF);
-    assert.strictEqual((await call('GET', `/api/admin/documents/${docs.body[0].id}`, { as: landlord })).status, 403);
+    const vehicle = await call('GET', `/api/landlord/vehicles/${vehicleId}`, { as: landlord });
+    expectOk(vehicle);
+    assert.equal('documents' in vehicle.body, false);
+    assert.strictEqual(vehicle.body.moderationStatus, 'approved');
+    assert.equal(vehicle.body.photos.length, 2);
+  });
+
+  await t.test('завантаження й читання документів вимкнено', async () => {
+    const form = new FormData();
+    form.append('file', new Blob([PDF], { type: 'application/pdf' }), 'check.pdf');
+    const upload = await call('POST', `/api/landlord/vehicles/${vehicleId}/documents`, { as: landlord, form });
+    assert.equal(upload.status, 404);
+    for (const url of [`/api/admin/vehicles/${vehicleId}/documents`, '/api/admin/documents/1']) {
+      assert.equal((await call('GET', url, { as: admin })).status, 404);
+    }
+    const photos = new FormData();
+    photos.append('photos', new Blob([PDF], { type: 'image/png' }), 'fake.png');
+    assert.equal((await call('POST', `/api/landlord/vehicles/${vehicleId}/photos`, { as: landlord, form: photos })).status, 400);
   });
 
   await t.test('каталог: фільтри, картка', async () => {
@@ -192,7 +208,7 @@ test('повний сценарій оренди', { skip }, async (t) => {
     expectOk(r);
     assert.strictEqual(r.body.name, 'Тестовий велосипед');
     assert.strictEqual(r.body.pricePerWeek, 1500);
-    assert.strictEqual(r.body.photos.length, 1);
+    assert.strictEqual(r.body.photos.length, 2);
     assert.strictEqual(r.body.stationId, stationId);
     assert.ok(!('ownerEmail' in r.body) && !('email' in r.body));
   });

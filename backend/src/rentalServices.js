@@ -51,13 +51,11 @@ function rentalServices(database, config, userRepository) {
       setVehicleStatus: new fleet.SetVehicleStatus(deps),
       updateTariffs: new fleet.UpdateTariffs(deps),
       addVehiclePhotos: new fleet.AddVehiclePhotos(deps),
-      addVehicleDocument: new fleet.AddVehicleDocument(deps),
       manageStations: new fleet.ManageStations(deps),
       getCalendar: new fleet.GetCalendar(deps),
       getAnalytics: new fleet.GetAnalytics(deps),
     }),
     admin: new AdminController({
-      storage,
       moderation: new ModerationUseCases({ adminRepository }),
       userAdmin: new UserAdminUseCases({ userRepository }),
     }),

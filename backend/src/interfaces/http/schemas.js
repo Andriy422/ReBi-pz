@@ -108,7 +108,6 @@ const schemas = {
     })
     .strict()
     .refine((t) => [t.priceHour, t.priceDay, t.priceWeek, t.priceMonth].some((p) => p), { message: 'Вкажіть хоча б один тариф' }),
-  docType: z.object({ docType: z.enum(['registration', 'purchase_receipt', 'other']) }),
 
   station: z.object({
     district,

@@ -42,8 +42,8 @@ export default function SettingsSection() {
           <summary>{t('Видалити профіль', 'Delete profile')}</summary>
           <p>
             {t(
-              'Контактні дані й обране буде видалено, оголошення знято з прокату. Історія оренд та документи транспорту залишаться в системі.',
-              'Your contact details and favorites will be removed and your listings retired. Rental history and vehicle documents will be retained.',
+              'Контактні дані й обране буде видалено, оголошення знято з прокату. Історія оренд залишиться в системі.',
+              'Your contact details and favorites will be removed and your listings retired. Rental history will be retained.',
             )}
           </p>
           <Button

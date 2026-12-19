@@ -30,8 +30,7 @@ test('Only photo objects from the configured bucket can be removed', async t => 
   assert.equal(calls[1].method, 'DELETE');
   assert.deepEqual(JSON.parse(calls[1].body).prefixes, [path.basename(url)]);
   await assert.rejects(storage.savePublic(Buffer.alloc(0), 'pdf'));
-  const doc = await storage.savePrivate(Buffer.from('private'), 'pdf');
-  assert.ok(fs.existsSync(storage.privatePath(doc)));
+  assert.equal(fs.existsSync(path.join(path.dirname(storage.publicDir), 'private')), false);
   assert.equal(calls.length, 2);
 });
 

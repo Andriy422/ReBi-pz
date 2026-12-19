@@ -108,11 +108,11 @@ class PgLandlordRepository {
       [id, ownerId]
     );
     if (!v.rows[0]) return null;
-    const [photos, docs] = await Promise.all([
-      this.database.query('SELECT id, url, is_cover, is_360, sort_order FROM vehicle_photos WHERE vehicle_id = $1 ORDER BY is_cover DESC, sort_order, id', [id]),
-      this.database.query('SELECT id, doc_type, original_name, mime_type, uploaded_at FROM vehicle_documents WHERE vehicle_id = $1 ORDER BY id', [id]),
-    ]);
-    return { ...camelRow(v.rows[0]), photos: camelRows(photos.rows), documents: camelRows(docs.rows) };
+    const photos = await this.database.query(
+      'SELECT id, url, is_cover, is_360, sort_order FROM vehicle_photos WHERE vehicle_id = $1 ORDER BY is_cover DESC, sort_order, id',
+      [id]
+    );
+    return { ...camelRow(v.rows[0]), photos: camelRows(photos.rows) };
   }
 
   async createVehicle(ownerId, { vehicle, options, tariffs }) {
@@ -213,6 +213,14 @@ class PgLandlordRepository {
         );
         added.push(camelRow(r.rows[0]));
       }
+      // A replacement photo lets the owner resubmit a rejected listing for review.
+      if (added.length) {
+        await c.query(
+          `UPDATE vehicles SET moderation_status = 'pending', moderation_comment = NULL
+            WHERE id = $1 AND moderation_status = 'rejected'`,
+          [id]
+        );
+      }
       return added;
     });
   }
@@ -230,24 +238,6 @@ class PgLandlordRepository {
         );
       }
       return del.rows[0].url;
-    });
-  }
-
-  async addDocument(ownerId, id, { docType, storageKey, originalName, mimeType }) {
-    return this.database.transaction(async (client) => {
-      await requireOwnedVehicle(client, ownerId, id);
-      const { rows } = await client.query(
-        `INSERT INTO vehicle_documents (vehicle_id, doc_type, storage_key, original_name, mime_type)
-         VALUES ($1,$2,$3,$4,$5) RETURNING id, doc_type, original_name, mime_type, uploaded_at`,
-        [id, docType, storageKey, originalName ?? null, mimeType ?? null]
-      );
-      // нові документи після відмови: повертаємо в чергу модерації
-      await client.query(
-        `UPDATE vehicles SET moderation_status = 'pending', moderation_comment = NULL
-          WHERE id = $1 AND moderation_status = 'rejected'`,
-        [id]
-      );
-      return camelRow(rows[0]);
     });
   }
 

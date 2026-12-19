@@ -4,7 +4,6 @@ const { minDriverAgeFor, requiresLicense } = require('../../domain/rules');
 const { sniffFileType } = require('../../infrastructure/storage/fileType');
 
 const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
-const DOC_MIMES = [...IMAGE_MIMES, 'application/pdf'];
 
 class CreateVehicle {
   constructor({ landlordRepository, config }) {
@@ -137,26 +136,6 @@ class RemoveVehiclePhoto {
   }
 }
 
-class AddVehicleDocument {
-  constructor({ landlordRepository, storage }) {
-    Object.assign(this, { landlordRepository, storage });
-  }
-
-  async execute({ user, id, docType, file }) {
-    if (!file) throw badRequest('Додайте файл (поле "file")');
-    if (!(await this.landlordRepository.getOwnedFull(user.id, id))) throw notFound('Транспорт не знайдено');
-    const type = sniffFileType(file.buffer);
-    if (!type || !DOC_MIMES.includes(type.mime)) throw badRequest('Дозволені PDF, JPEG, PNG або WebP');
-    const storageKey = await this.storage.savePrivate(file.buffer, type.ext);
-    return this.landlordRepository.addDocument(user.id, id, {
-      docType,
-      storageKey,
-      originalName: (file.originalname || '').slice(0, 255) || null,
-      mimeType: type.mime,
-    });
-  }
-}
-
 class ManageStations {
   constructor({ landlordRepository }) {
     this.landlordRepository = landlordRepository;
@@ -199,5 +178,5 @@ class GetAnalytics {
 
 module.exports = {
   CreateVehicle, UpdateVehicle, ListMyVehicles, GetMyVehicle, SetVehicleStatus, UpdateTariffs,
-  AddVehiclePhotos, RemoveVehiclePhoto, AddVehicleDocument, ManageStations, GetCalendar, GetAnalytics,
+  AddVehiclePhotos, RemoveVehiclePhoto, ManageStations, GetCalendar, GetAnalytics,
 };
