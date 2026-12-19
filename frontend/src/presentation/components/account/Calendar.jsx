@@ -6,7 +6,8 @@ import { useApi } from '../../hooks/useApi'
 
 export default function Calendar() {
   const [month, setMonth] = useState(() => toLocalInputValue(new Date()).slice(0, 7))
-  const from = new Date(month + '-01T00:00')
+  const [input, setInput] = useState(month)
+  const from = new Date(month + '-01T00:00:00')
   const to = new Date(from)
   to.setMonth(to.getMonth() + 1)
   const { data, error, loading } = useApi(
@@ -18,10 +19,13 @@ export default function Calendar() {
         {t('Місяць ', 'Month ')}
         <input
           type="month"
-          value={month}
+          value={input}
           onChange={(e) => {
-            if (e.target.value) setMonth(e.target.value)
+            const value = e.target.value
+            setInput(value)
+            if (/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(value)) setMonth(value)
           }}
+          onBlur={() => setInput(month)}
         />
       </label>
       {loading && <p>{t('Завантаження…', 'Loading…')}</p>}

@@ -29,5 +29,5 @@ async function request(path, options = {}) {
 
 export const getJson = (path) => request(path)
 
-export const postJson = (path, body) =>
-  request(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
+export const postJson = (path, body, signal) =>
+  request(path, { method: 'POST', signal, body: body === undefined ? undefined : JSON.stringify(body) })
