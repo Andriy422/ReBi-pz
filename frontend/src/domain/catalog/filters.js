@@ -85,13 +85,13 @@ export function activeFilterChips(f) {
   f.types.forEach((t) => chips.push({ id: `type:${t}`, label: vehicleTypeLabel[t] }))
   f.brands.forEach((b) => chips.push({ id: `brand:${b}`, label: b }))
   f.ranges.forEach((r) => chips.push({ id: `range:${r}`, label: rangeLabels[r] }))
-  if (!isFull(f.speed, SPEED_RANGE)) chips.push({ id: 'speed', label: `${f.speed[0]}–${f.speed[1]} км/год` })
-  if (!isFull(f.power, POWER_RANGE)) chips.push({ id: 'power', label: `${f.power[0]}–${f.power[1]} Вт` })
+  if (!isFull(f.speed, SPEED_RANGE)) chips.push({ id: 'speed', label: `${f.speed[0]}–${f.speed[1]} ${t('км/год', 'km/h')}` })
+  if (!isFull(f.power, POWER_RANGE)) chips.push({ id: 'power', label: `${f.power[0]}–${f.power[1]} ${t('Вт', 'W')}` })
   if (f.maxLoad > 0) chips.push({ id: 'load', label: t(`навантаження до ${f.maxLoad} кг`, `load up to ${f.maxLoad} kg`) })
   f.batteries.forEach((b) => chips.push({ id: `battery:${b}`, label: batteryLabels[b] }))
   f.options.forEach((o) => chips.push({ id: `option:${o}`, label: optionLabels[o] }))
-  if (f.driverAge !== null) chips.push({ id: 'age', label: `вік від ${f.driverAge}` })
-  if (!isFull(f.price, PRICE_RANGE)) chips.push({ id: 'price', label: `${f.price[0]}–${f.price[1]} грн` })
+  if (f.driverAge !== null) chips.push({ id: 'age', label: t(`вік від ${f.driverAge}`, `age ${f.driverAge}+`) })
+  if (!isFull(f.price, PRICE_RANGE)) chips.push({ id: 'price', label: `${f.price[0]}–${f.price[1]} ${t('грн', 'UAH')}` })
   if (f.onlyAvailable) chips.push({ id: 'available', label: t('Лише вільні', 'Available only') })
   return chips
 }

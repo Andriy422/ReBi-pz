@@ -6,11 +6,11 @@ import { useCatalog } from '../hooks/useCatalog'
 import VehicleArt from './VehicleArt'
 import './PopularModels.css'
 
-function ModelCard({ model }) {
+function ModelCard({ model, priority }) {
   return (
     <article className="model-card">
       <div className="model-card__photo">
-        <VehicleArt model={model} />
+        <VehicleArt priority={priority} model={model} />
       </div>
       <span className="model-card__type">{vehicleTypeLabel[model.type]}</span>
       <h3 className="model-card__name">{model.name}</h3>
@@ -54,8 +54,8 @@ export default function PopularModels() {
       )}
 
       <div className="popular__grid">
-        {models.map((m) => (
-          <ModelCard key={m.id} model={m} />
+        {models.map((m, i) => (
+          <ModelCard priority={i === 0} key={m.id} model={m} />
         ))}
       </div>
     </section>

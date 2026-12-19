@@ -86,13 +86,20 @@ class PgCatalogRepository {
   async publicPages(id = null) {
     const { rows } = await this.database.query(`
       SELECT v.id, COALESCE(v.title_ua, v.brand || ' ' || v.model) AS name,
-             v.type, o.range_km, o.max_speed_kmh
+             v.type, o.range_km, o.max_speed_kmh, o.power_watts, o.max_payload_kg,
+             o.battery_capacity_wh, t.price_hour, t.price_day, t.price_week, t.price_month,
+             greatest(v.updated_at,t.updated_at) AS modified,
+             CASE WHEN $1::bigint IS NOT NULL THEN v.description_ua END AS description_ua,
+             (SELECT name FROM rental_stations WHERE id=v.current_station_id AND is_active) AS station,
+             CASE WHEN $1::bigint IS NOT NULL THEN ARRAY(
+               SELECT url FROM vehicle_photos WHERE vehicle_id=v.id AND NOT is_360
+               ORDER BY is_cover DESC,sort_order,id) END AS photos
         FROM vehicles v
         JOIN vehicle_options o ON o.vehicle_id=v.id
         JOIN vehicle_tariffs t ON t.vehicle_id=v.id
         ${PUBLIC_FILTER} AND ($1::bigint IS NULL OR v.id=$1)
         ORDER BY v.id DESC`, [id]);
-    return rows;
+    return rows.map(row => ({ ...toCatalogItem(row), modified: row.modified }));
   }
 
   async findAll() {

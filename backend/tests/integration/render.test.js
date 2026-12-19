@@ -8,6 +8,14 @@ const { build } = require('../../src/main');
 const { loadConfig } = require('../../src/config');
 
 test('Render serves the SPA alongside the API and preserves missing file errors', async (t) => {
+  // This test covers the fallback host even if the developer configured a custom domain.
+  const { SITE_URL, REDIRECT_FROM_HOST } = process.env;
+  delete process.env.SITE_URL;
+  delete process.env.REDIRECT_FROM_HOST;
+  t.after(() => {
+    if (SITE_URL !== undefined) process.env.SITE_URL = SITE_URL;
+    if (REDIRECT_FROM_HOST !== undefined) process.env.REDIRECT_FROM_HOST = REDIRECT_FROM_HOST;
+  });
   const env = { DATABASE_URL: 'postgres://localhost/test', JWT_SECRET: 'x'.repeat(40), PORT: '10000' };
   assert.equal(loadConfig(env).frontendDir, undefined);
   const config = loadConfig({ ...env, RENDER: 'true' });

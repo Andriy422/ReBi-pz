@@ -1,3 +1,5 @@
+import { articleBlocks } from '../../domain/seo'
+import { useSeo } from '../hooks/useSeo'
 import { t } from '../../language'
 import { Link, useParams } from 'react-router-dom'
 import PageLayout from '../components/PageLayout'
@@ -6,12 +8,20 @@ import { useAsyncData } from '../hooks/useAsyncData'
 import './ContentPages.css'
 
 const formatDate = (iso) =>
-  new Date(iso).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' })
+  new Date(iso).toLocaleDateString(t('uk-UA', 'en-GB'), {
+    timeZone: 'Europe/Kyiv',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
 
 export default function BlogPostPage() {
   const { slug } = useParams()
   const { data: post, loading, error } = useAsyncData(() => container.getBlogPost(slug), slug)
 
+  useSeo(post ?? null, loading || Boolean(error))
+  const blocks = post ? articleBlocks(post.body) : []
+  const firstImage = blocks.findIndex((block) => block.tag === 'img')
   return (
     <PageLayout>
       <div className="page">
@@ -27,12 +37,29 @@ export default function BlogPostPage() {
           <article className="article">
             <h1>{post.title}</h1>
             <span className="article__meta">
-              {formatDate(post.date)} · {post.readMinutes}
+              {post.date && formatDate(post.date) + ' · '} {post.readMinutes}
               {t(' хв читання', ' min read')}
             </span>
-            {post.body.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
-            ))}
+            <p>{post.excerpt}</p>
+            {blocks.map(({ tag: Tag, url, text, items }, i) => {
+              if (Tag === 'img')
+                return <img key={i} src={url} alt={text} loading={i === firstImage ? 'eager' : 'lazy'} />
+              if (Tag === 'a')
+                return (
+                  <Link key={i} to={url}>
+                    {text}
+                  </Link>
+                )
+              if (Tag === 'ul')
+                return (
+                  <ul key={i}>
+                    {items.map((line, j) => (
+                      <li key={j}>{line}</li>
+                    ))}
+                  </ul>
+                )
+              return <Tag key={i}>{text}</Tag>
+            })}
           </article>
         )}
       </div>

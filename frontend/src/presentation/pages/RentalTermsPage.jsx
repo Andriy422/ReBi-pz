@@ -1,3 +1,4 @@
+import { t } from '../../language'
 import { Link } from 'react-router-dom'
 import PageLayout from '../components/PageLayout'
 import { rentalTerms } from '../content/rentalTerms'
@@ -7,8 +8,13 @@ export default function RentalTermsPage() {
   return (
     <PageLayout>
       <div className="page">
-        <h1>Умови оренди</h1>
-        <p className="page__lead">Коротко про головні правила. Повні умови — у договорі публічної оферти.</p>
+        <h1>{t('Умови оренди', 'Rental terms')}</h1>
+        <p className="page__lead">
+          {t(
+            'Коротко про головні правила. Повні умови — у договорі публічної оферти.',
+            'A summary of the main rules. See the rental agreement for the full terms.',
+          )}
+        </p>
 
         <dl className="terms">
           {rentalTerms.map(([title, text]) => (
@@ -21,7 +27,7 @@ export default function RentalTermsPage() {
 
         <p>
           <Link to="/legal/offer" className="back-link">
-            Читати договір оферти →
+            {t('Читати договір оферти', 'Read the rental agreement')} →
           </Link>
         </p>
       </div>

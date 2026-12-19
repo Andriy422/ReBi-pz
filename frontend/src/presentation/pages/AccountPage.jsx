@@ -1,6 +1,6 @@
 import { t } from '../../language'
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import Header from '../components/Header'
 import Button from '../components/Button'
 import Bookings from '../components/account/Bookings'
@@ -51,7 +51,6 @@ export default function AccountPage() {
       { key: 'articles', label: t('Статті', 'Articles') },
     )
   const [params, setParams] = useSearchParams()
-  const navigate = useNavigate()
 
   const requested = params.get('tab')
   const current =
@@ -62,7 +61,8 @@ export default function AccountPage() {
   const handleSignOut = async () => {
     try {
       await signOut()
-      navigate('/', { replace: true })
+      // A fresh document also discards private UI state and avoids a competing /login redirect.
+      window.location.replace('/')
     } catch {
       setLogoutFailed(true)
     }

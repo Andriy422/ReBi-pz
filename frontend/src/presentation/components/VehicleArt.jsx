@@ -1,6 +1,17 @@
-export default function VehicleArt({ model }) {
+import { t } from '../../language'
+
+export default function VehicleArt({ model, priority = false }) {
   if (model.photos?.length)
-    return <img className="ride-art" src={model.photos[0]} alt={model.name} loading="lazy" />
+    return (
+      <img
+        className="ride-art"
+        src={model.photos[0]}
+        alt={model.name}
+        loading={priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : 'auto'}
+        decoding="async"
+      />
+    )
   const moped = model.type === 'moped'
   const accent = ['#f36a24', '#3c8479', '#6887ac', '#df9230'][model.id % 4]
   return (
@@ -8,7 +19,11 @@ export default function VehicleArt({ model }) {
       className="ride-art"
       viewBox="0 0 450 270"
       role="img"
-      aria-label={moped ? 'Ілюстрація електромопеда' : 'Ілюстрація електровелосипеда'}
+      aria-label={
+        moped
+          ? t('Ілюстрація електромопеда', 'Electric moped illustration')
+          : t('Ілюстрація електровелосипеда', 'E-bike illustration')
+      }
     >
       <ellipse cx="225" cy="246" rx="196" ry="9" fill="#41240a" opacity=".11" />
       <g strokeLinecap="round" strokeLinejoin="round" fill="none" stroke="#242323">

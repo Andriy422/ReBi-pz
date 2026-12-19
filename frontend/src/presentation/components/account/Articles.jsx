@@ -42,7 +42,8 @@ export default function Articles() {
         </label>
         <label>
           {t('Стаття', 'Article')}
-          <textarea name="body" required defaultValue={selected?.body.join('\n')} />
+          <small>## H2 · ### H3 · - {t('пункт', 'item')} · [ReBi](/catalog) · ![ReBi](/rebi.png)</small>
+          <textarea name="body"  required defaultValue={selected?.body.join('\n')} />
         </label>
         <label className="acc-switch">
           <input name="visible" type="checkbox" defaultChecked={selected?.visible} />
