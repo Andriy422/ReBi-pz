@@ -8,13 +8,20 @@ import { useAsyncData } from '../hooks/useAsyncData'
 import './ContentPages.css'
 
 const formatDate = (iso) =>
-  new Date(iso).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' })
+  new Date(iso).toLocaleDateString(t('uk-UA', 'en-GB'), {
+    timeZone: 'Europe/Kyiv',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
 
 export default function BlogPostPage() {
   const { slug } = useParams()
   const { data: post, loading, error } = useAsyncData(() => container.getBlogPost(slug), slug)
 
-  useSeo(post ?? null, loading)
+  useSeo(post ?? null, loading || Boolean(error))
+  const blocks = post ? articleBlocks(post.body) : []
+  const firstImage = blocks.findIndex((block) => block.tag === 'img')
   return (
     <PageLayout>
       <div className="page">
@@ -34,8 +41,9 @@ export default function BlogPostPage() {
               {t(' хв читання', ' min read')}
             </span>
             <p>{post.excerpt}</p>
-            {articleBlocks(post.body).map(({ tag: Tag, url, text, items }, i) => {
-              if (Tag === 'img') return <img key={i} src={url} alt={text} loading={i ? 'lazy' : 'eager'} />
+            {blocks.map(({ tag: Tag, url, text, items }, i) => {
+              if (Tag === 'img')
+                return <img key={i} src={url} alt={text} loading={i === firstImage ? 'eager' : 'lazy'} />
               if (Tag === 'a')
                 return (
                   <Link key={i} to={url}>

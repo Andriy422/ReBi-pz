@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import { isVehiclePath } from '../../domain/seo'
+import NotFoundPage from './NotFoundPage'
 import { useSeo } from '../hooks/useSeo'
 import { rateLabel } from '../../domain/catalog/rates'
 import { t } from '../../language'
@@ -17,12 +19,22 @@ import { vehicleTypeLabel } from '../../domain/entities/vehicle'
 import './VehiclePage.css'
 
 export default function VehiclePage() {
+  const path = useLocation().pathname.replace(/\/+$/, '')
+  return isVehiclePath(path) ? <VehicleDetails /> : <MissingVehicle />
+}
+
+function MissingVehicle() {
+  useSeo(null)
+  return <NotFoundPage />
+}
+
+function VehicleDetails() {
   const { user } = useAuth()
-  const { search, hash } = useLocation()
+  const { search, hash, state } = useLocation()
   const { models } = useCatalog()
   const { id } = useParams()
   const { model, loading, error } = useCatalogItem(id)
-  useSeo(model ?? null, loading)
+  useSeo(model ?? null, loading || Boolean(error))
   useEffect(() => {
     if (model && hash === '#booking') document.getElementById('booking')?.scrollIntoView()
   }, [hash, model])
@@ -31,8 +43,11 @@ export default function VehiclePage() {
     <PageLayout>
       <div className="vehicle">
         <nav className="vehicle__crumbs">
-          <Link to="/">ReBi</Link> / <Link to={'/catalog' + search}>{t('Каталог', 'Catalog')}</Link> /{' '}
-          <span>{model ? model.name : '…'}</span>
+          <Link to="/">ReBi</Link> /{' '}
+          <Link to={'/catalog' + search} state={state}>
+            {t('Каталог', 'Catalog')}
+          </Link>{' '}
+          / <span>{model ? model.name : '…'}</span>
         </nav>
 
         {loading && <p className="vehicle__note">{t('Завантаження…', 'Loading…')}</p>}
@@ -87,7 +102,7 @@ export default function VehiclePage() {
                 )}
                 <SpecsCard model={model} />
                 {!!user && model.ownerId === user.id ? (
-                  <div className="panel">
+                  <div id="booking" className="panel">
                     <strong>{t('Це ваше оголошення', 'This is your listing')}</strong>
                     <OwnerReservations id={model.id} />
                     <Button variant="secondary" to="/account?tab=fleet">
@@ -120,7 +135,7 @@ export default function VehiclePage() {
                   .filter((m) => m.id !== model.id && m.type === model.type)
                   .slice(0, 3)
                   .map((m) => (
-                    <Link key={m.id} to={'/catalog/' + m.id + search}>
+                    <Link state={state} key={m.id} to={'/catalog/' + m.id + search}>
                       {m.name} · {rateLabel(m)} ↗
                     </Link>
                   ))}

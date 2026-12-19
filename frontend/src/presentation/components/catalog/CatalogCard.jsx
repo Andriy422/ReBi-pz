@@ -13,24 +13,26 @@ export default function CatalogCard({
   priority,
   view = 'grid',
   query,
+  filters,
   saved,
   favorite,
   comparing,
   toggle,
   disabled,
 }) {
+  const link = { to: `/catalog/${model.id}${query ? '?' + query : ''}`, state: { catalog: filters } }
   const tags = [batteryLabels[model.batteryType], ...model.options.map((o) => optionLabels[o])]
 
   return (
     <article className={`ccard ccard--${view}`}>
-      <Link to={`/catalog/${model.id}${query ? '?' + query : ''}`} className="ccard__photo">
+      <Link {...link} className="ccard__photo">
         <VehicleArt priority={priority} model={model} />
       </Link>
 
       <div className="ccard__info">
         <span className="ccard__type">{vehicleTypeLabel[model.type]}</span>
         <h3>
-          <Link to={`/catalog/${model.id}${query ? '?' + query : ''}`}>{model.name}</Link>
+          <Link {...link}>{model.name}</Link>
         </h3>
         <p className="ccard__specs">
           {model.rangeKm}
@@ -70,7 +72,7 @@ export default function CatalogCard({
           {rateLabel(model)}
         </strong>
         {!model.available && <small>{model.inRental?t('В оренді','On rent'):t('Заброньовано','Reserved')}</small>}
-        <Button to={`/catalog/${model.id}${query ? '?' + query : ''}`}>{t('Забронювати', 'Book now')}</Button>
+        <Button {...link}>{t('Забронювати', 'Book now')}</Button>
       </div>
     </article>
   )

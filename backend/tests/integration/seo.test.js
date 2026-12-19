@@ -9,6 +9,13 @@ const { loadConfig } = require('../../src/config');
 
 test('public HTML, social previews and sitemap use the same public URLs', async (t) => {
   const origin = 'https://example.org';
+  const saved = { ...process.env };
+  t.after(() => {
+    for (const key of ['SITE_URL', 'REDIRECT_FROM_HOST', 'GOOGLE_SITE_VERIFICATION']) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  });
   process.env.SITE_URL = origin + '/';
   process.env.GOOGLE_SITE_VERIFICATION = 'test-verification';
   process.env.REDIRECT_FROM_HOST = 'old.example.org';
@@ -73,6 +80,7 @@ test('public HTML, social previews and sitemap use the same public URLs', async 
   assert.equal(paths.filter((p) => p.startsWith('/blog/')).length, 14);
   for (const s of services) assert.ok(paths.includes(s.path));
   const titles = new Set();
+  const descriptions = new Set();
   for (const route of paths) {
     const res = await get(route);
     assert.equal(res.status, 200, route);
@@ -80,6 +88,22 @@ test('public HTML, social previews and sitemap use the same public URLs', async 
     const title = html.match(/<title>(.*?)<\/title>/)[1];
     assert.ok(!titles.has(title), title);
     titles.add(title);
+    const description = html.match(/<meta name="description" content="([^"]+)"/)[1];
+    assert.ok(!descriptions.has(description), route);
+    descriptions.add(description);
+    for (const tag of [
+      '<title>',
+      'name="description"',
+      'rel="canonical"',
+      'application/ld+json',
+      ...['title', 'description', 'url', 'image', 'type', 'locale'].map((key) => 'property="og:' + key + '"'),
+      ...['title', 'description', 'image', 'card'].map((key) => 'name="twitter:' + key + '"'),
+    ]) {
+      assert.equal(html.split(tag).length - 1, 1, route + ' ' + tag);
+    }
+    assert.ok(html.includes('property="og:url" content="' + origin + route + '"'));
+    assert.ok(html.includes('property="og:title" content="' + title + '"'));
+    assert.ok(html.includes('property="og:description" content="' + description + '"'));
     assert.equal(html.match(/<h1>/g)?.length, 1);
     assert.ok(html.includes('rel="canonical" href="' + origin + route + '"'));
     assert.match(html, /google-site-verification" content="test-verification/);
@@ -102,8 +126,17 @@ test('public HTML, social previews and sitemap use the same public URLs', async 
       for (const tag of ['h2', 'h3', 'ul', 'img']) assert.ok(html.includes('<' + tag));
     }
   }
-  for (const page of ['0', '-1', 'abc', '5', '2&page=3'])
+  for (const page of ['0', '-1', 'abc', '5', '2&page=3', '01', '1.0', '1e0', '0x2', ''])
     assert.equal((await get('/catalog?page=' + page)).status, 404);
+  for (const url of ['/catalog/01', '/catalog/1e0', '/catalog/9007199254740992']) {
+    const invalid = await get(url);
+    assert.equal(invalid.status, 404);
+    assert.equal(invalid.headers.get('x-robots-tag'), 'noindex');
+  }
+  for (const url of ['/?page[toString]=bad', '/catalog?page[]=2', '/catalog/1?sort=priceAsc&page=2']) {
+    const html = await (await get(url)).text();
+    assert.ok(html.includes('rel="canonical" href="' + origin + url.split('?')[0] + '"'), url);
+  }
   const redirect = await get('/catalog?page=2', {
     headers: { 'X-Forwarded-Host': 'old.example.org' },
     redirect: 'manual',

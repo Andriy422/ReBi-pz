@@ -1,5 +1,5 @@
-// Інтеграційний тест повного сценарію. Потрібна БД зі схемою init.sql:
-//   TEST_DATABASE_URL=postgres://user:pass@localhost:5432/db npm run test:integration
+// Лише ізольована TEST_DATABASE_URL зі схемою backend/init.sql та prepare().
+// З кореня проєкту: node --test backend/tests/integration/flow.test.js
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('os');
@@ -8,41 +8,82 @@ const fs = require('fs');
 const { loadConfig } = require('../../src/config');
 const { build } = require('../../src/main');
 
+const { once } = require('node:events');
+const { GoogleTokenVerifier } = require('../../src/infrastructure/auth/GoogleTokenVerifier');
+const { PgBookingRepository } = require('../../src/infrastructure/repositories/PgBookingRepository');
+const { PgLandlordRepository } = require('../../src/infrastructure/repositories/PgLandlordRepository');
+const { CreateReview, ManageDeposit } = require('../../src/application/use-cases/BookingLifecycle');
+const { ReportTelemetry } = require('../../src/application/use-cases/ReportTelemetry');
+const { deviceAuth } = require('../../src/interfaces/http/middleware/auth');
+const { parse, schemas } = require('../../src/interfaces/http/schemas');
+
 const DB = process.env.TEST_DATABASE_URL;
 const skip = DB ? false : 'TEST_DATABASE_URL не задано';
 
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
 const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(64)]);
 
 test('повний сценарій оренди', { skip }, async (t) => {
   const uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rebi-'));
   const config = loadConfig({
-    NODE_ENV: 'test', DATABASE_URL: DB, JWT_SECRET: 'x'.repeat(40), DEV_AUTH: 'true',
+    NODE_ENV: 'test', DATABASE_URL: DB, JWT_SECRET: 'x'.repeat(40), GOOGLE_CLIENT_ID: 'flow-test.apps.googleusercontent.com',
     UPLOAD_DIR: uploadDir, IOT_API_KEY: 'device-secret',
   });
-  const { app, database, expirePending } = build(config);
-  const server = app.listen(0);
+  // Підміняємо лише обмін з Google. Перевірка профілю, користувачі в PostgreSQL,
+  // випуск та перевірка сесійних cookie працюють через штатні сервіси.
+  const identities = new Map();
+  const googleVerifier = new GoogleTokenVerifier({ clientId: config.googleClientId });
+  googleVerifier.client.verifyIdToken = async ({ idToken, audience }) => {
+    assert.equal(audience, config.googleClientId);
+    if (!identities.has(idToken)) throw new Error('Unknown test credential');
+    return { getPayload: () => identities.get(idToken) };
+  };
+  const { app, database, expirePending } = build(config, { googleVerifier });
+  const bookingRepository = new PgBookingRepository({ database });
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => { server.close(); await database.close(); fs.rmSync(uploadDir, { recursive: true, force: true }); });
 
-  const call = async (method, url, { token, body, form, headers = {} } = {}) => {
-    const h = { ...headers };
-    if (token) h.authorization = `Bearer ${token}`;
+  const call = async (method, url, { as, body = {}, form } = {}) => {
+    const headers = {};
+    if (as) headers.cookie = as.cookie;
     let payload;
-    if (form) payload = form;
-    else if (body !== undefined) { h['content-type'] = 'application/json'; payload = JSON.stringify(body); }
-    const res = await fetch(base + url, { method, headers: h, body: payload });
+    if (form) {
+      headers['X-ReBi'] = 'upload';
+      payload = form;
+    } else if (method === 'POST') {
+      headers['Content-Type'] = 'application/json';
+      payload = JSON.stringify(body);
+    }
+    const res = await fetch(base + url, { method, headers, body: payload });
     const text = await res.text();
     let json; try { json = JSON.parse(text); } catch { json = text; }
-    return { status: res.status, body: json };
+    return { status: res.status, body: json, cookie: res.headers.get('set-cookie') };
   };
   const expectOk = (r, status = 200) => assert.strictEqual(r.status, status, JSON.stringify(r.body));
 
   const sfx = Math.random().toString(36).slice(2, 8);
   const login = async (role, name) => {
-    const r = await call('POST', '/api/auth/dev-login', { body: { email: `${name.toLowerCase().replace(/\s+/g, "-")}-${sfx}@test.rebi`, role, fullName: name } });
+    const sub = name.toLowerCase().replaceAll(' ', '-') + '-' + sfx;
+    const email = sub + '@example.test';
+    const idToken = 'google-test-' + sub;
+    identities.set(idToken, { sub, email, name, email_verified: true });
+    if (role === 'admin') {
+      // Привілейована роль існує до входу й не передається клієнтом.
+      await database.query("INSERT INTO users (email, full_name, role, google_sub) VALUES ($1,$2,'admin',$3)", [email, name, sub]);
+    }
+    const r = await call('POST', '/api/auth/google', { body: { idToken, session: 'cookie' } });
     expectOk(r);
-    return { token: r.body.token, id: r.body.user.id };
+    assert.match(r.cookie, /^rebi_session=.+;.*HttpOnly/);
+    assert.ok(!('token' in r.body));
+    const user = { id: r.body.user.id, cookie: r.cookie.split(';')[0], role };
+    if (role === 'landlord') expectOk(await call('POST', '/api/auth/landlord', { as: user }));
+    const me = await call('GET', '/api/auth/me', { as: user });
+    expectOk(me);
+    assert.equal(me.body.email, email);
+    assert.equal(me.body.role, role);
+    return user;
   };
   const admin = await login('admin', 'Admin');
   const landlord = await login('landlord', 'Landlord Lviv');
@@ -52,91 +93,107 @@ test('повний сценарій оренди', { skip }, async (t) => {
   await t.test('health, 401/403', async () => {
     expectOk(await call('GET', '/api/health'));
     assert.strictEqual((await call('GET', '/api/auth/me')).status, 401);
-    assert.strictEqual((await call('GET', '/api/landlord/vehicles', { token: tenant.token })).status, 403);
-    assert.strictEqual((await call('GET', '/api/admin/users', { token: landlord.token })).status, 403);
-    assert.strictEqual((await call('POST', '/api/auth/google', { body: { idToken: 'fake-token-123' } })).status, 503);
+    assert.strictEqual((await call('GET', '/api/landlord/vehicles', { as: tenant })).status, 403);
+    assert.strictEqual((await call('GET', '/api/admin/users', { as: landlord })).status, 403);
+    assert.strictEqual((await call('POST', '/api/auth/google', { body: { idToken: 'fake-token-123' } })).status, 401);
+    assert.strictEqual((await call('POST', '/api/auth/dev-login', { body: { role: 'admin' } })).status, 404);
   });
 
   let stationId, vehicleId;
   await t.test('орендодавець: станція та транспорт', async () => {
-    let r = await call('POST', '/api/landlord/stations', { token: landlord.token, body: { name: 'Центр', address: 'пл. Ринок 1', latitude: 49.8419, longitude: 24.0316 } });
+    let r = await call('POST', '/api/landlord/stations', { as: landlord, body: { name: 'Центр', address: 'пл. Ринок 1', latitude: 49.8419, longitude: 24.0316 } });
     expectOk(r, 201); stationId = r.body.id;
 
     // валідація
-    r = await call('POST', '/api/landlord/vehicles', { token: landlord.token, body: { type: 'ebike' } });
-    assert.strictEqual(r.status, 400); assert.ok(r.body.details.length > 0);
+    r = await call('POST', '/api/landlord/vehicles', { as: landlord, body: { type: 'ebike' } });
+    assert.strictEqual(r.status, 400); assert.ok(r.body.error);
 
-    r = await call('POST', '/api/landlord/vehicles', { token: landlord.token, body: {
+    r = await call('POST', '/api/landlord/vehicles', { as: landlord, body: {
       type: 'ebike', brand: 'Xiaomi', model: 'Test-' + sfx, year: 2023, titleUa: 'Тестовий велосипед', titleEn: 'Test bike',
       currentStationId: stationId, minDriverAge: 12,
       options: { rangeKm: 60, maxSpeedKmh: 25, maxPayloadKg: 100, powerWatts: 250, batteryType: 'removable', hasLuggageRack: true },
       tariffs: { priceHour: 50, priceDay: 300, priceWeek: 1500, depositAmount: 2000 },
     } });
     expectOk(r, 201); vehicleId = r.body.id;
-    assert.strictEqual(r.body.moderationStatus, 'pending');
+    assert.strictEqual(r.body.moderationStatus, 'published');
+    assert.strictEqual(r.body.titleEn, 'Test bike');
+    expectOk(await call('GET', `/api/catalog/${vehicleId}`));
     assert.strictEqual(r.body.minDriverAge, 14, 'мінімальний вік для велосипеда 14');
     assert.strictEqual(r.body.requiresLicense, false);
 
     // чужа станція/транспорт недоступні
-    r = await call('GET', `/api/landlord/vehicles/${vehicleId}`, { token: (await login('landlord', 'Other')).token });
+    r = await call('GET', `/api/landlord/vehicles/${vehicleId}`, { as: await login('landlord', 'Other') });
     assert.strictEqual(r.status, 404);
   });
 
   await t.test('фото та документи (перевірка реального типу файлу)', async () => {
     let f = new FormData(); f.append('photos', new Blob([Buffer.from('not an image at all, just text')], { type: 'image/png' }), 'fake.png');
-    let r = await call('POST', `/api/landlord/vehicles/${vehicleId}/photos`, { token: landlord.token, form: f });
+    let r = await call('POST', `/api/landlord/vehicles/${vehicleId}/photos`, { as: landlord, form: f });
     assert.strictEqual(r.status, 400, 'підроблений PNG має відхилятись');
 
     f = new FormData(); f.append('photos', new Blob([PNG], { type: 'image/png' }), 'a.png');
-    r = await call('POST', `/api/landlord/vehicles/${vehicleId}/photos`, { token: landlord.token, form: f });
+    r = await call('POST', `/api/landlord/vehicles/${vehicleId}/photos`, { as: landlord, form: f });
     expectOk(r, 201); assert.strictEqual(r.body[0].isCover, true);
     const photo = await fetch(base + r.body[0].url);
     assert.strictEqual(photo.status, 200);
 
-    // схвалення без документів неможливе
-    r = await call('POST', `/api/admin/vehicles/${vehicleId}/approve`, { token: admin.token });
+    assert.deepEqual(Buffer.from(await photo.arrayBuffer()), PNG);
+
+    // Нові оголошення опубліковані відразу й не перебувають у черзі на схвалення.
+    r = await call('POST', `/api/admin/vehicles/${vehicleId}/approve`, { as: admin });
     assert.strictEqual(r.status, 409);
 
+    // Стара черга містить записи pending. Перевіряємо відхилення через API та повторну подачу.
+    await database.query("UPDATE vehicles SET moderation_status='pending' WHERE id=$1", [vehicleId]);
+    const rejected = await call('POST', `/api/admin/vehicles/${vehicleId}/reject`, {
+      as: admin, body: { comment: 'Додайте документ' },
+    });
+    expectOk(rejected);
+    assert.equal(rejected.body.moderationStatus, 'rejected');
     f = new FormData(); f.append('docType', 'purchase_receipt'); f.append('file', new Blob([PDF], { type: 'application/pdf' }), 'check.pdf');
-    r = await call('POST', `/api/landlord/vehicles/${vehicleId}/documents`, { token: landlord.token, form: f });
+    r = await call('POST', `/api/landlord/vehicles/${vehicleId}/documents`, { as: landlord, form: f });
     expectOk(r, 201);
   });
 
   await t.test('модерація: до схвалення транспорту в каталозі немає', async () => {
     let r = await call('GET', `/api/catalog/${vehicleId}`);
     assert.strictEqual(r.status, 404);
-    r = await call('GET', '/api/admin/moderation/queue', { token: admin.token });
+    r = await call('GET', '/api/admin/queue', { as: admin });
     expectOk(r); assert.ok(r.body.items.some((i) => i.id === vehicleId));
 
-    r = await call('POST', `/api/admin/vehicles/${vehicleId}/reject`, { token: admin.token, body: { comment: 'Нечітке фото' } });
+    r = await call('POST', `/api/admin/vehicles/${vehicleId}/reject`, { as: admin, body: { comment: 'Нечітке фото' } });
     expectOk(r);
-    r = await call('POST', `/api/admin/vehicles/${vehicleId}/approve`, { token: admin.token });
+    r = await call('POST', `/api/admin/vehicles/${vehicleId}/approve`, { as: admin });
     expectOk(r);
 
-    const docs = await call('GET', `/api/admin/vehicles/${vehicleId}/documents`, { token: admin.token });
+    const docs = await call('GET', `/api/admin/vehicles/${vehicleId}/documents`, { as: admin });
     expectOk(docs);
-    const file = await fetch(`${base}/api/admin/documents/${docs.body[0].id}/file`, { headers: { authorization: `Bearer ${admin.token}` } });
+    const file = await fetch(`${base}/api/admin/documents/${docs.body[0].id}`, { headers: { cookie: admin.cookie } });
     assert.strictEqual(file.status, 200);
     assert.strictEqual(file.headers.get('content-type').startsWith('application/pdf'), true);
-    assert.strictEqual((await call('GET', `/api/admin/documents/${docs.body[0].id}/file`, { token: landlord.token })).status, 403);
+    assert.deepEqual(Buffer.from(await file.arrayBuffer()), PDF);
+    assert.strictEqual((await call('GET', `/api/admin/documents/${docs.body[0].id}`, { as: landlord })).status, 403);
   });
 
   await t.test('каталог: фільтри, картка', async () => {
-    const q = (s) => call('GET', `/api/catalog?${s}`);
-    const has = (r) => r.body.items.some((i) => i.id === vehicleId);
-    let r = await q('type=ebike&range=40-70&luggageRack=true&maxPriceWeek=1500&minPayload=100');
-    expectOk(r); assert.ok(has(r));
-    assert.ok(!has(await q('type=emoped')));
-    assert.ok(!has(await q('range=70plus')));
-    assert.ok(!has(await q('maxPriceWeek=1000')));
-    assert.ok(!has(await q('childSeat=true')));
-    assert.strictEqual((await q('from=2030-01-01T00:00:00Z')).status, 400);
-    r = await call('GET', `/api/catalog/${vehicleId}?lang=en`);
+    // Поточна точка API повертає масив, фільтрацію та сортування виконує клієнт.
+    const { defaultFilters, applyFilters, sortModels } = await import('../../../frontend/src/domain/catalog/filters.js');
+    const catalog = await call('GET', '/api/catalog');
+    expectOk(catalog);
+    const has = filters => applyFilters(catalog.body, { ...defaultFilters, ...filters }).some(m => m.id === vehicleId);
+    assert.ok(has({ types: ['bike'], ranges: ['mid'], options: ['rack'], maxLoad: 100, price: [0, 300] }));
+    assert.ok(!has({ types: ['moped'] }));
+    assert.ok(!has({ ranges: ['long'] }));
+    assert.ok(!has({ price: [0, 200] }));
+    assert.ok(!has({ options: ['childSeat'] }));
+    assert.strictEqual(sortModels(catalog.body, 'newest')[0].id, vehicleId);
+    assert.throws(() => parse(schemas.catalogQuery, { from: '2030-01-01T00:00:00Z' }), { status: 400 });
+    const r = await call('GET', `/api/catalog/${vehicleId}`);
     expectOk(r);
-    assert.strictEqual(r.body.title, 'Test bike');
-    assert.strictEqual(r.body.prices.week, 1500);
+    assert.strictEqual(r.body.name, 'Тестовий велосипед');
+    assert.strictEqual(r.body.pricePerWeek, 1500);
     assert.strictEqual(r.body.photos.length, 1);
-    assert.strictEqual(r.body.station.id, stationId);
+    assert.strictEqual(r.body.stationId, stationId);
     assert.ok(!('ownerEmail' in r.body) && !('email' in r.body));
   });
 
@@ -156,7 +213,8 @@ test('повний сценарій оренди', { skip }, async (t) => {
     r = await quote('daily', 48, { accessories: [{ accessoryId: 4, quantity: 1 }, { accessoryId: 1, quantity: 2 }] });
     expectOk(r); // страховка 80/доба * 2 + шолом 50 * 2
     assert.strictEqual(r.body.accessoriesAmount, 260);
-    assert.strictEqual(r.body.payNow, 600 + 260 + 2000);
+    assert.strictEqual(r.body.totalAmount, 600 + 260);
+    assert.ok(!('payNow' in r.body), 'публічний розрахунок не стягує заставу');
     assert.strictEqual(r.body.available, true);
   });
 
@@ -165,112 +223,131 @@ test('повний сценарій оренди', { skip }, async (t) => {
     const start = now - 60_000; // уже розпочалась, щоб можна було завершити
     const body = { vehicleId, rentalType: 'daily', startAt: iso(start), endAt: iso(start + 2 * day), acceptsDriverRequirements: true, accessories: [{ accessoryId: 1, quantity: 1 }] };
 
-    assert.strictEqual((await call('POST', '/api/bookings', { token: tenant.token, body: { ...body, acceptsDriverRequirements: false } })).status, 400);
-    assert.strictEqual((await call('POST', '/api/bookings', { token: landlord.token, body })).status, 403, 'не можна орендувати своє');
+    assert.strictEqual((await call('POST', '/api/bookings', { as: tenant, body: { ...body, acceptsDriverRequirements: false } })).status, 400);
+    assert.strictEqual((await call('POST', '/api/bookings', { as: landlord, body })).status, 403, 'не можна орендувати своє');
     assert.strictEqual((await call('POST', '/api/bookings', { body })).status, 401);
 
-    let r = await call('POST', '/api/bookings', { token: tenant.token, body });
+    let r = await call('POST', '/api/bookings', { as: tenant, body });
     expectOk(r, 201); bookingId = r.body.id;
     assert.strictEqual(r.body.status, 'pending');
     assert.strictEqual(r.body.amounts.rental, 600);
     assert.strictEqual(r.body.amounts.accessories, 50);
     assert.strictEqual(r.body.amounts.total, 650);
-    assert.strictEqual(r.body.amounts.deposit, 2000);
-    assert.strictEqual(r.body.deposit.status, 'pending');
+    assert.strictEqual(r.body.amounts.deposit, 0);
+    assert.strictEqual(r.body.deposit, null);
     assert.strictEqual(r.body.landlord.phone, null, 'контакти приховані до підтвердження');
 
     // той самий період іншим орендарем
-    r = await call('POST', '/api/bookings', { token: tenant2.token, body });
+    r = await call('POST', '/api/bookings', { as: tenant2, body });
     assert.strictEqual(r.status, 409);
 
     // у каталозі за ці дати транспорт зайнятий
-    r = await call('GET', `/api/catalog?from=${encodeURIComponent(iso(start))}&to=${encodeURIComponent(iso(start + day))}`);
-    assert.ok(!r.body.items.some((i) => i.id === vehicleId));
+    const { availableFor } = await import('../../../frontend/src/domain/catalog/availability.js');
+    r = await call('GET', '/api/catalog');
+    const booked = r.body.find(m => m.id === vehicleId);
+    assert.strictEqual(availableFor(booked, iso(start), 24), false);
+    assert.strictEqual(availableFor(booked, iso(start + 2 * day), 24), true);
 
     // підтвердити може лише орендодавець цього транспорту
-    assert.strictEqual((await call('POST', `/api/landlord/bookings/${bookingId}/confirm`, { token: tenant.token })).status, 403);
-    assert.strictEqual((await call('GET', `/api/bookings/${bookingId}`, { token: tenant2.token })).status, 404, 'чужа бронь не розкривається');
-    r = await call('POST', `/api/landlord/bookings/${bookingId}/confirm`, { token: landlord.token });
+    assert.strictEqual((await call('POST', `/api/landlord/bookings/${bookingId}/confirm`, { as: tenant })).status, 403);
+    assert.strictEqual((await call('GET', `/api/bookings/${bookingId}`, { as: tenant2 })).status, 404, 'чужа бронь не розкривається');
+    r = await call('POST', `/api/landlord/bookings/${bookingId}/confirm`, { as: landlord });
     expectOk(r); assert.strictEqual(r.body.status, 'active');
-    assert.strictEqual((await call('POST', `/api/landlord/bookings/${bookingId}/confirm`, { token: landlord.token })).status, 409, 'повторно не можна');
+    assert.strictEqual((await call('POST', `/api/landlord/bookings/${bookingId}/confirm`, { as: landlord })).status, 409, 'повторно не можна');
   });
 
   await t.test('продовження оренди', async () => {
-    const st = (await call('GET', `/api/bookings/${bookingId}`, { token: tenant.token })).body;
+    const st = (await call('GET', `/api/bookings/${bookingId}`, { as: tenant })).body;
     // після неї уже зайнято іншим орендарем? ні: продовжуємо на добу
-    let r = await call('POST', `/api/bookings/${bookingId}/extend`, { token: tenant.token, body: { endAt: iso(new Date(st.endAt).getTime() + day) } });
+    let r = await call('POST', `/api/bookings/${bookingId}/extend`, { as: tenant, body: { endAt: iso(new Date(st.endAt).getTime() + day) } });
     expectOk(r); assert.strictEqual(r.body.amounts.rental, 900); // 3 доби
-    r = await call('POST', `/api/bookings/${bookingId}/extend`, { token: tenant.token, body: { endAt: iso(new Date(st.endAt).getTime()) } });
+    r = await call('POST', `/api/bookings/${bookingId}/extend`, { as: tenant, body: { endAt: iso(new Date(st.endAt).getTime()) } });
     assert.strictEqual(r.status, 400, 'нова дата має бути пізніше');
-    r = await call('POST', `/api/bookings/${bookingId}/extend`, { token: landlord.token, body: { endAt: iso(now + 10 * day) } });
+    r = await call('POST', `/api/bookings/${bookingId}/extend`, { as: landlord, body: { endAt: iso(now + 10 * day) } });
     assert.strictEqual(r.status, 403);
   });
 
   await t.test('завершення, відгуки, рейтинг, застава', async () => {
-    let r = await call('POST', `/api/bookings/${bookingId}/reviews`, { token: tenant.token, body: { rating: 5 } });
-    assert.strictEqual(r.status, 409, 'відгук лише після завершення');
-
-    r = await call('POST', `/api/bookings/${bookingId}/complete`, { token: tenant.token });
-    expectOk(r); assert.strictEqual(r.body.status, 'completed');
+    // Відгуки і застави залишились на рівні сервісів. Їх не реєструємо як HTTP-маршрути.
+    const reviews = new CreateReview({ bookingRepository });
+    const review = (user, rating, comment) => reviews.execute({ user, id: bookingId, ...parse(schemas.review, { rating, comment }) });
+    await assert.rejects(review(tenant, 5), { status: 409 }, 'відгук лише після завершення');
+    const complete = `/api/bookings/${bookingId}/complete`;
+    assert.strictEqual((await call('POST', complete, { as: tenant })).status, 403);
+    assert.strictEqual((await call('POST', complete, { as: landlord })).status, 409);
+    const handover = `/api/landlord/bookings/${bookingId}/handover`;
+    assert.strictEqual((await call('POST', handover, { as: tenant })).status, 403);
+    let r = await call('POST', handover, { as: landlord });
+    expectOk(r);
+    assert.ok(r.body.handedOverAt);
+    assert.strictEqual((await call('POST', handover, { as: landlord })).status, 409);
+    assert.strictEqual((await call('POST', `/api/bookings/${bookingId}/cancel`, { as: tenant })).status, 409);
+    r = await call('POST', complete, { as: landlord });
+    expectOk(r);
+    assert.strictEqual(r.body.status, 'completed');
+    assert.ok(r.body.returnedAt);
     assert.ok(r.body.landlord.phone === null || typeof r.body.landlord.phone === 'string');
 
     // транспорт знову вільний для нових бронювань
     r = await call('POST', '/api/quote', { body: { vehicleId, rentalType: 'daily', startAt: iso(now + 3_600_000), endAt: iso(now + day + 3_600_000) } });
     assert.strictEqual(r.body.available, true);
 
-    r = await call('POST', `/api/bookings/${bookingId}/reviews`, { token: tenant.token, body: { rating: 5, comment: 'Чудово' } });
-    expectOk(r, 201);
-    assert.strictEqual((await call('POST', `/api/bookings/${bookingId}/reviews`, { token: tenant.token, body: { rating: 4 } })).status, 409, 'один відгук від сторони');
-    expectOk(await call('POST', `/api/bookings/${bookingId}/reviews`, { token: landlord.token, body: { rating: 4 } }), 201);
-    assert.strictEqual((await call('POST', `/api/bookings/${bookingId}/reviews`, { token: tenant.token, body: { rating: 9 } })).status, 400);
+    assert.strictEqual((await review(tenant, 5, 'Чудово')).rating, 5);
+    await assert.rejects(review(tenant, 4), { code: '23505' }, 'один відгук від сторони');
+    assert.strictEqual((await review(landlord, 4)).rating, 4);
+    assert.throws(() => review(tenant, 9), { status: 400 });
+    const rating = await database.query('SELECT rating_as_landlord, reviews_count_as_landlord FROM users WHERE id=$1', [landlord.id]);
+    assert.strictEqual(rating.rows[0].rating_as_landlord, 5);
+    assert.strictEqual(rating.rows[0].reviews_count_as_landlord, 1);
 
-    r = await call('GET', `/api/catalog/${vehicleId}`);
-    assert.strictEqual(r.body.landlordRating.value, 5);
-    assert.strictEqual(r.body.landlordRating.count, 1);
-
-    // застава: орендар не може, перевищення суми не можна
-    assert.strictEqual((await call('POST', `/api/landlord/bookings/${bookingId}/deposit/release`, { token: tenant.token })).status, 403);
-    r = await call('POST', `/api/landlord/bookings/${bookingId}/deposit/capture`, { token: landlord.token, body: { amount: 5000, reason: 'Подряпини' } });
-    assert.strictEqual(r.status, 400);
-    r = await call('POST', `/api/landlord/bookings/${bookingId}/deposit/capture`, { token: landlord.token, body: { amount: 500, reason: 'Подряпини на корпусі' } });
-    expectOk(r); assert.strictEqual(r.body.deposit.status, 'captured'); assert.strictEqual(r.body.deposit.capturedAmount, 500);
-    assert.strictEqual((await call('POST', `/api/landlord/bookings/${bookingId}/deposit/release`, { token: landlord.token })).status, 409);
+    // Нові бронювання не створюють застав. Перевіряємо сумісність зі старими записами.
+    await database.query('INSERT INTO deposits (booking_id, amount) VALUES ($1,2000)', [bookingId]);
+    const deposits = new ManageDeposit({ bookingRepository });
+    const owner = { user: landlord, id: bookingId };
+    await assert.rejects(deposits.release({ user: tenant, id: bookingId }), { status: 403 });
+    await assert.rejects(deposits.capture({ ...owner, amount: 5000, reason: 'Подряпини' }), { status: 400 });
+    const result = await deposits.capture({ ...owner, amount: 500, reason: 'Подряпини на корпусі' });
+    assert.strictEqual(result.deposit.status, 'captured');
+    assert.strictEqual(result.deposit.capturedAmount, 500);
+    await assert.rejects(deposits.release(owner), { status: 409 });
 
     // аналітика та календар
-    r = await call('GET', '/api/landlord/analytics', { token: landlord.token });
+    r = await call('GET', '/api/landlord/analytics', { as: landlord });
     expectOk(r); assert.strictEqual(r.body.rentalsCount, 1); assert.strictEqual(r.body.rentalIncome, 950);
     assert.strictEqual(r.body.depositCaptured, 500);
-    r = await call('GET', `/api/landlord/calendar?from=${encodeURIComponent(iso(now - 5 * day))}&to=${encodeURIComponent(iso(now + 10 * day))}`, { token: landlord.token });
+    r = await call('GET', `/api/landlord/calendar?from=${encodeURIComponent(iso(now - 5 * day))}&to=${encodeURIComponent(iso(now + 10 * day))}`, { as: landlord });
     expectOk(r); assert.ok(r.body.length >= 1);
 
-    r = await call('GET', '/api/bookings/my?status=completed', { token: tenant.token });
+    r = await call('GET', '/api/bookings?status=completed', { as: tenant });
     expectOk(r); assert.ok(r.body.items.some((b) => b.id === bookingId));
-    r = await call('GET', '/api/landlord/bookings', { token: landlord.token });
+    r = await call('GET', '/api/landlord/bookings', { as: landlord });
     expectOk(r); assert.ok(r.body.total >= 1);
   });
 
   await t.test('скасування та автоматичне прострочення', async () => {
-    const mk = async (offsetDays) => (await call('POST', '/api/bookings', { token: tenant.token, body: {
+    const mk = async (offsetDays) => (await call('POST', '/api/bookings', { as: tenant, body: {
       vehicleId, rentalType: 'daily', startAt: iso(now + offsetDays * day), endAt: iso(now + (offsetDays + 1) * day), acceptsDriverRequirements: true } }));
     let r = await mk(5); expectOk(r, 201);
     const id1 = r.body.id;
-    r = await call('POST', `/api/bookings/${id1}/cancel`, { token: tenant.token, body: {} });
+    await database.query('INSERT INTO deposits (booking_id, amount) VALUES ($1,2000)', [id1]);
+    assert.equal((await bookingRepository.findById(id1)).deposit.status, 'pending');
+    r = await call('POST', `/api/bookings/${id1}/cancel`, { as: tenant, body: {} });
     expectOk(r); assert.strictEqual(r.body.status, 'cancelled'); assert.strictEqual(r.body.deposit.status, 'expired');
-    assert.strictEqual((await call('POST', `/api/bookings/${id1}/cancel`, { token: tenant.token, body: {} })).status, 409);
+    assert.strictEqual((await call('POST', `/api/bookings/${id1}/cancel`, { as: tenant, body: {} })).status, 409);
 
     // освободжений період можна забронювати знову
     r = await mk(5); expectOk(r, 201);
     const id2 = r.body.id;
     // орендодавець скасовує лише з причиною
-    assert.strictEqual((await call('POST', `/api/bookings/${id2}/cancel`, { token: landlord.token, body: {} })).status, 400);
-    expectOk(await call('POST', `/api/bookings/${id2}/cancel`, { token: landlord.token, body: { reason: 'Транспорт у ремонті' } }));
+    assert.strictEqual((await call('POST', `/api/bookings/${id2}/cancel`, { as: landlord, body: {} })).status, 400);
+    expectOk(await call('POST', `/api/bookings/${id2}/cancel`, { as: landlord, body: { reason: 'Транспорт у ремонті' } }));
 
     r = await mk(8); expectOk(r, 201);
     const id3 = r.body.id;
     await database.query("UPDATE bookings SET expires_at = now() - interval '1 minute' WHERE id = $1", [id3]);
-    assert.strictEqual((await call('POST', `/api/landlord/bookings/${id3}/confirm`, { token: landlord.token })).status, 409, 'прострочену не підтвердити');
+    assert.strictEqual((await call('POST', `/api/landlord/bookings/${id3}/confirm`, { as: landlord })).status, 409, 'прострочену не підтвердити');
     assert.ok((await expirePending.execute()) >= 1);
-    r = await call('GET', `/api/bookings/${id3}`, { token: tenant.token });
+    r = await call('GET', `/api/bookings/${id3}`, { as: tenant });
     assert.strictEqual(r.body.status, 'cancelled');
 
     // історія статусів веде тригер; actor виставлений
@@ -280,52 +357,58 @@ test('повний сценарій оренди', { skip }, async (t) => {
   });
 
   await t.test('статус транспорту, редагування, повторна модерація', async () => {
-    let r = await call('PATCH', `/api/landlord/vehicles/${vehicleId}/status`, { token: landlord.token, body: { status: 'maintenance' } });
+    let r = await call('POST', `/api/landlord/vehicles/${vehicleId}/status`, { as: landlord, body: { status: 'maintenance' } });
     expectOk(r);
-    assert.ok(!(await call('GET', '/api/catalog')).body.items.some((i) => i.id === vehicleId), 'на ТО: не в каталозі');
-    expectOk(await call('PATCH', `/api/landlord/vehicles/${vehicleId}/status`, { token: landlord.token, body: { status: 'free' } }));
+    assert.ok(!(await call('GET', '/api/catalog')).body.some((i) => i.id === vehicleId), 'на ТО: не в каталозі');
+    expectOk(await call('POST', `/api/landlord/vehicles/${vehicleId}/status`, { as: landlord, body: { status: 'free' } }));
 
-    r = await call('PUT', `/api/landlord/vehicles/${vehicleId}/tariffs`, { token: landlord.token, body: { priceDay: 350, depositAmount: 1000 } });
+    r = await call('POST', `/api/landlord/vehicles/${vehicleId}/tariffs`, { as: landlord, body: { priceDay: 350, depositAmount: 1000 } });
     expectOk(r);
-    assert.strictEqual((await call('GET', `/api/catalog/${vehicleId}`)).body.prices.day, 350, 'тарифи не вимагають модерації');
+    assert.strictEqual((await call('GET', `/api/catalog/${vehicleId}`)).body.pricePerDay, 350, 'тарифи не вимагають модерації');
 
-    r = await call('PUT', `/api/landlord/vehicles/${vehicleId}`, { token: landlord.token, body: { options: { powerWatts: 500 } } });
-    expectOk(r); assert.strictEqual(r.body.sentToModeration, true);
+    r = await call('POST', `/api/landlord/vehicles/${vehicleId}`, { as: landlord, body: { options: { powerWatts: 500 } } });
+    expectOk(r); assert.strictEqual(r.body.sentToModeration, false);
     assert.strictEqual(r.body.vehicle.requiresLicense, true, 'потужність > порогу: потрібне посвідчення');
-    assert.strictEqual((await call('GET', `/api/catalog/${vehicleId}`)).status, 404);
-    expectOk(await call('POST', `/api/admin/vehicles/${vehicleId}/approve`, { token: admin.token }));
+    assert.equal(r.body.vehicle.moderationStatus, 'published');
+    assert.equal((await call('GET', `/api/catalog/${vehicleId}`)).body.requiresLicense, true);
+    assert.equal((await call('POST', `/api/admin/vehicles/${vehicleId}/approve`, { as: admin })).status, 409);
 
-    expectOk(await call('POST', `/api/admin/vehicles/${vehicleId}/block`, { token: admin.token, body: { reason: 'Скарга' } }));
+    expectOk(await call('POST', `/api/admin/vehicles/${vehicleId}/block`, { as: admin, body: { reason: 'Скарга' } }));
     assert.strictEqual((await call('GET', `/api/catalog/${vehicleId}`)).status, 404);
-    expectOk(await call('POST', `/api/admin/vehicles/${vehicleId}/unblock`, { token: admin.token }));
+    expectOk(await call('POST', `/api/admin/vehicles/${vehicleId}/unblock`, { as: admin }));
     expectOk(await call('GET', `/api/catalog/${vehicleId}`));
   });
 
   await t.test('чорний список', async () => {
-    let r = await call('POST', `/api/admin/users/${tenant2.id}/blacklist`, { token: admin.token, body: { blocked: true, reason: 'Порушення правил' } });
+    let r = await call('POST', `/api/admin/users/${tenant2.id}/blacklist`, { as: admin, body: { blocked: true, reason: 'Порушення правил' } });
     expectOk(r);
-    assert.strictEqual((await call('GET', '/api/auth/me', { token: tenant2.token })).status, 403);
-    assert.strictEqual((await call('POST', `/api/admin/users/${admin.id}/blacklist`, { token: admin.token, body: { blocked: true, reason: 'x1y' } })).status, 400);
-    r = await call('GET', '/api/admin/users?blacklisted=true', { token: admin.token });
+    assert.strictEqual((await call('GET', '/api/auth/me', { as: tenant2 })).status, 403);
+    assert.strictEqual((await call('POST', `/api/admin/users/${admin.id}/blacklist`, { as: admin, body: { blocked: true, reason: 'x1y' } })).status, 400);
+    r = await call('GET', '/api/admin/users?blacklisted=true', { as: admin });
     assert.ok(r.body.items.some((u) => u.id === tenant2.id));
-    expectOk(await call('POST', `/api/admin/users/${tenant2.id}/blacklist`, { token: admin.token, body: { blocked: false, reason: 'Помилково' } }));
-    expectOk(await call('GET', '/api/auth/me', { token: tenant2.token }));
+    expectOk(await call('POST', `/api/admin/users/${tenant2.id}/blacklist`, { as: admin, body: { blocked: false, reason: 'Помилково' } }));
+    expectOk(await call('GET', '/api/auth/me', { as: tenant2 }));
   });
 
   await t.test('IoT телеметрія та легасі-ендпоінти', async () => {
-    expectOk(await call('PUT', `/api/landlord/vehicles/${vehicleId}`, { token: landlord.token, body: { gpsDeviceId: 'dev-' + sfx } }));
-    expectOk(await call('POST', `/api/admin/vehicles/${vehicleId}/approve`, { token: admin.token }).then((r) => (r.status === 409 ? { status: 200 } : r)));
+    expectOk(await call('POST', `/api/landlord/vehicles/${vehicleId}`, { as: landlord, body: { gpsDeviceId: 'dev-' + sfx } }));
+    // Як і застави, телеметрія існує в сервісі без публічного маршруту.
+    const telemetry = new ReportTelemetry({ landlordRepository: new PgLandlordRepository({ database }) });
+    const authorize = deviceAuth(config.iotApiKey);
+    const authorizeDevice = key => new Promise((resolve, reject) =>
+      authorize({ headers: { 'x-device-key': key } }, {}, err => err ? reject(err) : resolve()));
+    await assert.rejects(authorizeDevice(), { status: 401 });
+    await authorizeDevice('device-secret');
     const tel = { gpsDeviceId: 'dev-' + sfx, batteryLevelPct: 77, latitude: 49.84, longitude: 24.03 };
-    assert.strictEqual((await call('POST', '/api/iot/telemetry', { body: tel })).status, 401);
-    assert.strictEqual((await call('POST', '/api/iot/telemetry', { body: tel, headers: { 'x-device-key': 'device-secret' } })).status, 204);
-    assert.strictEqual((await call('POST', '/api/iot/telemetry', { body: { ...tel, gpsDeviceId: 'unknown' }, headers: { 'x-device-key': 'device-secret' } })).status, 404);
+    await telemetry.execute(parse(schemas.telemetry, tel));
+    await assert.rejects(telemetry.execute({ ...tel, gpsDeviceId: 'unknown' }), { status: 404 });
 
     const r = await call('GET', '/api/vehicles');
     expectOk(r);
     const mine = r.body.find((v) => v.id === vehicleId);
     assert.ok(mine, 'транспорт на карті');
     assert.strictEqual(mine.batteryLevel, 77);
-    assert.strictEqual(mine.status, 'free');
+    assert.strictEqual(mine.status, 'available');
 
     const popular = await call('GET', '/api/models/popular?limit=3');
     expectOk(popular); assert.ok(Array.isArray(popular.body));
@@ -334,16 +417,20 @@ test('повний сценарій оренди', { skip }, async (t) => {
   });
 
   await t.test('профіль та ролі', async () => {
-    let r = await call('PATCH', '/api/users/me', { token: tenant.token, body: { phone: '+38099' + String(Math.floor(Math.random() * 1e7)).padStart(7, '0'), preferredLang: 'en' } });
+    let r = await call('POST', '/api/auth/profile', { as: tenant, body: { phone: '+38099' + String(Math.floor(Math.random() * 1e7)).padStart(7, '0'), preferredLang: 'en' } });
     expectOk(r); assert.strictEqual(r.body.preferredLang, 'en');
-    r = await call('PATCH', '/api/users/me', { token: tenant.token, body: { phone: 'abc' } });
+    r = await call('POST', '/api/auth/profile', { as: tenant, body: { phone: 'abc' } });
     assert.strictEqual(r.status, 400);
-    r = await call('PATCH', '/api/users/me', { token: tenant.token, body: { role: 'admin' } });
+    r = await call('POST', '/api/auth/profile', { as: tenant, body: { role: 'admin' } });
     assert.strictEqual(r.status, 400, 'роль через профіль не змінити');
-    r = await call('POST', '/api/users/me/become-landlord', { token: tenant.token });
+    r = await call('POST', '/api/auth/landlord', { as: tenant });
     expectOk(r); assert.strictEqual(r.body.role, 'landlord');
-    assert.strictEqual((await call('POST', '/api/auth/dev-login', { body: { email: 'bad' } })).status, 400);
+    assert.strictEqual((await call('POST', '/api/auth/google', { body: { idToken: 'bad' } })).status, 400);
     assert.strictEqual((await call('GET', '/api/nope')).status, 404);
-    assert.strictEqual((await call('GET', '/api/bookings/abc', { token: tenant.token })).status, 400);
+    assert.strictEqual((await call('GET', '/api/bookings/abc', { as: tenant })).status, 400);
+    const logout = await call('POST', '/api/auth/logout', { as: tenant });
+    expectOk(logout, 204);
+    assert.match(logout.cookie, /^rebi_session=;.*1970/);
+    assert.equal((await call('GET', '/api/auth/me', { as: { cookie: logout.cookie.split(';')[0] } })).status, 401);
   });
 });

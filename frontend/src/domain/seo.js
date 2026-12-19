@@ -12,6 +12,20 @@ const tariff = (item) =>
     .join(' · ')
 
 export const pageSize = 9
+
+// Use the raw query on both sides. Express can turn bracket notation into objects.
+export function catalogPage(params) {
+  const values = params.getAll('page')
+  if (!values.length) return 1
+  const [value] = values
+  if (values.length !== 1 || !/^[1-9]\d*$/.test(value)) return null
+  const page = Number(value)
+  return Number.isSafeInteger(page) ? page : null
+}
+
+export const isVehiclePath = (path) =>
+  /^\/catalog\/[1-9]\d{0,15}$/.test(path) && Number.isSafeInteger(Number(path.slice('/catalog/'.length)))
+
 export const catalogPath = (page) => (page > 1 ? '/catalog?page=' + page : '/catalog')
 export const pages = new Map([
   [
@@ -62,6 +76,7 @@ export function articleBlocks(lines) {
 }
 
 export function pageInfo(path, page = 1, item) {
+  if (path === '/catalog' && page === null) return null
   const service = services.find((s) => s.path === path)
   if (pages.has(path)) {
     const [heading, description] = pages.get(path)
@@ -75,7 +90,7 @@ export function pageInfo(path, page = 1, item) {
     }
   }
   if (!item) return null
-  if (path.startsWith('/blog/')) {
+  if (path === '/blog/' + encodeURIComponent(item.slug)) {
     return {
       path,
       heading: item.title,
@@ -85,6 +100,7 @@ export function pageInfo(path, page = 1, item) {
       image: articleBlocks(item.body).find((b) => b.tag === 'img')?.url,
     }
   }
+  if (!isVehiclePath(path) || path !== '/catalog/' + item.id) return null
   const type = item.type === 'bike' ? 'Електровелосипед' : 'Електромопед'
   return {
     path,

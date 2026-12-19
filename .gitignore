@@ -7,3 +7,6 @@ dist
 .env
 .env.*
 !.env.example
+
+# Local TLS private keys
+/nginx/certs/*.key

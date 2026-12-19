@@ -1,3 +1,5 @@
+import { t } from '../../language'
+
 export default function VehicleArt({ model, priority = false }) {
   if (model.photos?.length)
     return (
@@ -17,7 +19,11 @@ export default function VehicleArt({ model, priority = false }) {
       className="ride-art"
       viewBox="0 0 450 270"
       role="img"
-      aria-label={moped ? 'Ілюстрація електромопеда' : 'Ілюстрація електровелосипеда'}
+      aria-label={
+        moped
+          ? t('Ілюстрація електромопеда', 'Electric moped illustration')
+          : t('Ілюстрація електровелосипеда', 'E-bike illustration')
+      }
     >
       <ellipse cx="225" cy="246" rx="196" ry="9" fill="#41240a" opacity=".11" />
       <g strokeLinecap="round" strokeLinejoin="round" fill="none" stroke="#242323">

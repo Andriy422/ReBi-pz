@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { headTags, pageInfo } from '../../domain/seo'
+import { catalogPage, headTags, pageInfo } from '../../domain/seo'
 
 const origin = document.querySelector('meta[name="site-origin"]')?.content || window.location.origin
 const managed =
@@ -12,8 +12,9 @@ export function useSeo(item, loading) {
     const path = pathname.replace(/\/+$/, '') || '/'
     const dynamic = /^\/(catalog|blog)\/[^/]+$/.test(path)
     if ((dynamic || path === '/catalog') && item === undefined) return
-    const page = Number(new URLSearchParams(search).get('page') ?? 1)
+    const page = path === '/catalog' ? catalogPage(new URLSearchParams(search)) : 1
     const info = item === false ? null : pageInfo(path, page, item)
+    // Preserve valid server tags during a fetch or a temporary API failure.
     if (loading && document.querySelector('link[rel="canonical"]')?.href === origin + (info?.path ?? path)) return
     document.head.querySelectorAll(managed).forEach((node) => node.remove())
     if (!info) document.title = 'ReBi'

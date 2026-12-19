@@ -39,6 +39,10 @@ BEGIN
   EXECUTE p_stmt;
   RAISE EXCEPTION 'FAIL: % (оператор виконався, а мав відхилитись)', p_label;
 EXCEPTION
+  -- ON DELETE RESTRICT може повернути SQLSTATE 23001 замість 23503.
+  WHEN restrict_violation THEN
+    IF p_stmt !~* '^\s*DELETE\s+FROM\s+' THEN RAISE; END IF;
+    RAISE NOTICE 'PASS: %', p_label;
   WHEN check_violation OR exclusion_violation OR unique_violation
     OR foreign_key_violation OR not_null_violation THEN
     RAISE NOTICE 'PASS: %', p_label;

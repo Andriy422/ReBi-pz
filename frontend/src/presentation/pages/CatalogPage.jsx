@@ -1,10 +1,10 @@
 import NotFoundPage from './NotFoundPage'
 import { useSeo } from '../hooks/useSeo'
-import { pageSize } from '../../domain/seo'
+import { catalogPage, pageSize } from '../../domain/seo'
 import { rateLabel } from '../../domain/catalog/rates'
 import { t } from '../../language'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useApi, useAction } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
 import { useAuthModal } from '../hooks/useAuthModal'
@@ -26,7 +26,7 @@ const VALID_TYPES = ['bike', 'moped']
 function initialFilters(params) {
   return {
     ...defaultFilters,
-    types: params.getAll('type').filter((type) => VALID_TYPES.includes(type)),
+    types: [...new Set(params.getAll('type').filter((type) => VALID_TYPES.includes(type)))],
     query: params.get('q') ?? '',
   }
 }
@@ -56,7 +56,7 @@ export default function CatalogPage() {
   const district = params.has('district') ? searchDistrict(params) : ''
   const station = params.get('station') || ''
   const [compared, compare] = useState([])
-  const page = Number(params.get('page') ?? 1)
+  const page = catalogPage(params)
   const [extra, show] = useState(0)
   const offset = (page - 1) * pageSize
   const limit = offset + pageSize + extra
@@ -83,9 +83,9 @@ export default function CatalogPage() {
   const { models, loading: loadingModels, error } = useCatalog()
   const loading = loadingModels || Boolean(district && stations.loading)
   const location = useLocation()
-  const [filters, updateFilters] = useState(() => location.state?.catalog ?? initialFilters(params))
+  const urlFilters = useMemo(() => initialFilters(params), [params])
+  const filters = location.state?.catalog ?? urlFilters
   function setFilters(next) {
-    updateFilters(next)
     const query = new URLSearchParams(params)
     query.delete('type')
     for (const type of next.types) query.append('type', type)
@@ -95,7 +95,7 @@ export default function CatalogPage() {
     query.delete('page')
     setParams(query, { replace: true, state: { catalog: next } })
   }
-  const sort = params.get('sort') || 'newest'
+  const sort = sortOptions.find((option) => option.value === params.get('sort'))?.value ?? 'newest'
   const [view, setView] = useState('grid')
   const [resetVersion, setResetVersion] = useState(0)
   const [panelOpen, setPanelOpen] = useState(false)
@@ -118,7 +118,6 @@ export default function CatalogPage() {
   const chips = activeFilterChips(filters)
 
   const reset = () => {
-    updateFilters(defaultFilters)
     setResetVersion((n) => n + 1)
     setParams({ district: '' }, { replace: true })
     show(0)
@@ -134,13 +133,12 @@ export default function CatalogPage() {
     return () => document.removeEventListener('keydown', onKey)
   }, [panelOpen])
 
-  const invalid =
-    !Number.isSafeInteger(page) ||
-    page < 1 ||
-    params.getAll('page').length > 1 ||
-    (!loading && !error && page > Math.max(1, Math.ceil(models.length / pageSize)))
+  const invalid = page === null || (!loading && !error && page > Math.max(1, Math.ceil(models.length / pageSize)))
   useSeo(!invalid, loading && !invalid)
   if (invalid) return <NotFoundPage />
+  if (!loading && !error && !(district && stations.error) && page > 1 && offset >= results.length) {
+    return <Navigate replace to={pageUrl(1)} state={{ catalog: filters }} />
+  }
 
   return (
     <PageLayout>
@@ -333,6 +331,7 @@ export default function CatalogPage() {
                   model={m}
                   view={view}
                   query={params.toString()}
+                  filters={filters}
                   saved={favorites.data?.includes(m.id)}
                   favorite={() => toggleFavorite(m.id)}
                   comparing={compared.includes(m.id)}

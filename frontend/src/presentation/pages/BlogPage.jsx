@@ -8,7 +8,12 @@ import { useAsyncData } from '../hooks/useAsyncData'
 import './ContentPages.css'
 
 const formatDate = (iso) =>
-  new Date(iso).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' })
+  new Date(iso).toLocaleDateString(t('uk-UA', 'en-GB'), {
+    timeZone: 'Europe/Kyiv',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
 
 export default function BlogPage() {
   const { data: posts, loading, error } = useAsyncData(container.getBlogPosts)
@@ -43,10 +48,10 @@ export default function BlogPage() {
                     {t(' хв читання', ' min read')}
                   </small>
                   <h2>
-                    <Link to={`/blog/${p.slug}`}>{p.title}</Link>
+                    <Link to={`/blog/${encodeURIComponent(p.slug)}`}>{p.title}</Link>
                   </h2>
                   <p>{p.excerpt}</p>
-                  <Link to={`/blog/${p.slug}`} className="post-card__more">
+                  <Link to={`/blog/${encodeURIComponent(p.slug)}`} className="post-card__more">
                     {t('Читати →', 'Read →')}
                   </Link>
                 </article>

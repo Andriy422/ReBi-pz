@@ -1,8 +1,19 @@
 # ReBi — технічний SEO-аудит
 
-19 грудня 2026 року · `feature/seo-optimization` · база `ac03610`
+19 грудня 2026 року · `feature/seo-optimization` · початковий SEO-коміт `1276e69` · спільна база `ac03610`
 
-Гілка створена від локальної main. Робоче дерево було чистим, main відставала від origin/main на один коміт. Зміни локальні. Справжні файли середовища, ключі, робочу БД та розгорнуту версію не змінювали.
+**Висновок.** Перевірена локальна версія готова до публікації з погляду виконаних перевірок. Блокувальних помилок не залишилося. Фінальні виправлення підготовлено після коміту `1276e69`. Реальні інтеграції й поведінку середовища Render ще потрібно підтвердити. Справжні .env, ключі, production БД та бізнес-правила оренди не змінювались.
+
+## Перевірка Git перед публікацією
+
+Виконано `git fetch origin`. Порівняно зі спільною базою гілка містить один власний коміт із 33 файлами, а `origin/main` — один окремий коміт `ac388de`. Він перевіряє місяць календаря й обмежує час очікування публікації оголошення. Зміни стосуються чотирьох файлів у frontend/src.
+
+- `infrastructure/http/httpClient.js`
+- `presentation/components/account/Calendar.jsx`
+- `presentation/context/AuthProvider.jsx`
+- `presentation/pages/ListingPage.jsx`
+
+Перетинів із файлами SEO та поточними виправленнями немає. `git diff HEAD...origin/main | git apply --check` успішний, вміст робочого дерева цією командою не змінювався. Ознак текстового конфлікту немає. Спільну поведінку з комітом `ac388de` не тестували. Під час фінальної перевірки не виконували commit, push, merge, rebase або deploy.
 
 ## Що показала перевірка
 
@@ -30,20 +41,36 @@ Vite збирає SPA та JSON вбудованих статей. На Render E
 - Редактор і далі зберігає масив рядків. Кожен блок починається з нового рядка. Підтримано `## Заголовок`, `### Підзаголовок`, `- Пункт`, `[Каталог](/catalog)`, `![Опис](/uploads/photo.webp)`. Для фото використовуйте власні ресурси або дозволене політикою CSP сховище. HTML екранується. Перше фото є прев’ю статті. Для вбудованих матеріалів створено тематичні ілюстрації, загальна резервна картка — /rebi.png 1200×630.
 - Відкладене завантаження другорядних фото, пріоритет головного фото, резерв висоти для завантаження карток та ілюстрацій. Окремі JS-модулі для сторінки транспорту, кабінету, входу, створення оголошення, результату бронювання, документів і статей. Vite готує Brotli для JS/CSS від 1 КБ. Express узгоджує формат через Accept-Encoding, зберігаючи звичайні файли. Залежності проєкту не додавалися.
 
-## Перевірки
+## Рев’ю та фінальні виправлення
+
+Перевірено всі 33 файли з коміту `1276e69`, зокрема вісім PNG 1200×630, п’ять сторінок послуг, 13 статей, компоненти React, спільні модулі, SQL, генерацію HTML і конфігурацію Vite. Під час фінальної перевірки змінено 19 файлів разом зі звітом. Вісім із них виходять за межі первинних 33. Повний список наведено нижче.
+
+- **Авторизація й оренда.** У flow.test.js залишено всі 14 підсценаріїв. Тест входить через POST /api/auth/google, імітує перевірку ID-токена зовнішнім сервісом і використовує справжні репозиторії та сесійну cookie. Окремо перевіряє, що /api/auth/dev-login повертає 404. Роль адміністратора готується у тестовій БД, орендодавець отримує роль через чинний API. Перевірки старих функцій відгуків, застави і телеметрії працюють на рівні наявних сервісів без створення HTTP-маршрутів.
+- **Кабінет.** Усунуто конфлікт переходів після успішного виходу. Браузер відкриває головну й очищає стан попередньої сторінки. Перевірено 401 на /api/auth/me після виходу.
+- **Каталог.** Спільна перевірка page для Express і React відхиляє повторені, дробові, некоректні та надмірні номери. Виправлено дублювання типів, сортування за невідомим значенням і відновлення фільтрів після переходу через картку. Для чинного номера сторінки, якого вже немає після застосування фільтрів, React повертає користувача на першу сторінку вибірки. Адреси оголошень з неканонічними числовими ID більше не показують іншу модель.
+- **SEO.** При тимчасовому збої API картки чи статті браузер зберігає наявні серверні метадані поточної сторінки. Власник також має ціль для посилання #booking. Посилено тести унікальності description та відсутності дублікатів title, canonical, Open Graph, Twitter Cards і JSON-LD. Перевірку резервного домену ізольовано від користувацького SITE_URL.
+- **Локалізація.** Виправлено одиниці у фільтрах, описи SVG, сторінку 404, умови оренди й дати публікацій. Першу ілюстрацію статті завантажуємо без lazy loading незалежно від її місця в тексті.
+- **SQL.** Тестова функція у backend/test_schema.sql розпізнає SQLSTATE 23001 під час перевірки забороненого DELETE. PostgreSQL відхилила видалення через ON DELETE RESTRICT. Схему та обмеження не змінювали.
+
+## Результати перевірок
+
+Використано Node.js 26.14.0 і тимчасові кластери PostgreSQL 19.0 з окремими Unix-сокетами, без доступу до production. Схема створена з backend/init.sql, для API виконано prepare() і backend/seed.sql. Після прогонів сервери БД зупинено.
 
 | Перевірка | Результат |
 |---|---|
-| Frontend build, ESLint, тести | Успіх, 13 з 13 тестів |
-| Backend без TEST_DATABASE_URL | 52 пройшли, 3 пропущено за наявними умовами тестів |
-| Backend з окремою тимчасовою PostgreSQL | 54 з 55 пройшли. Один давній збій описано нижче |
-| SQL | init.sql, prepare, seed.sql і обидва варіанти publicPages пройшли. Вибрано 8 тестових моделей |
-| Тести SEO, Render і Google | Успіх. Новий тест обходить 61 URL карти з 35 моделями, 14 статтями, 9 основними сторінками та 3 додатковими сторінками каталогу. Перевіряє canonical, один H1, унікальні title, JSON-LD, прев’ю, HTML, пагінацію, 404, верифікацію, тестовий 301 та Brotli |
-| Chrome 375 px | Сім станів від сторінки велосипедів через каталог, сторінку 2, оголошення, блог, статтю до мопедів. По одному H1 і JSON-LD, очікувані title й canonical, ширина документа 375 px |
-| Стиснення | 18 файлів після декодування побайтово збігаються з вихідними. Основний JS 345,64 КБ, близько 101 КіБ у Brotli |
-| Docker та Git | docker compose config --quiet і git diff --check успішні. Docker daemon недоступний для запуску контейнерів |
+| Frontend | 13/13 тестів. ESLint і Vite build успішні. Основний JS 346,84 КБ, близько 102 КіБ у Brotli. Усі 18 стиснених файлів після декодування збігаються з оригіналами |
+| Backend | 69/69, 0 пропущених, 0 скасованих. Повторний прогін зі стороннім тестовим SITE_URL теж успішний. Перевірено синтаксис змінених JS через node --check. Окремої команди lint у backend немає |
+| SQL | 46/46 перевірок обмежень, тригерів і цілісності. SQL виконано через pg без службових команд psql. Транзакцію тестів відкочено |
+| Інтеграція оренди | Створення й редагування оголошення, валідація фото та документів, модерація, обмеження доступу, ціна, конфлікт часу, підтвердження, продовження, передача, повернення, скасування, прострочення, чорний список, календар та профіль пройшли |
+| SEO-тести | 61 URL карти на фікстурах із 35 моделями. Перевірено canonical, заголовки, description, Open Graph, Twitter, структуру JSON-LD, дати, HTML, robots, 404, noindex, верифікацію, тестовий 301 і Brotli |
+| Express у режимі Render + PostgreSQL | Перевірено 39 URL карти до створення нового оголошення, 16 тестових моделей, дві сторінки каталогу, 13 статей і всі п’ять сторінок послуг. Добірки відповідають даним БД |
+| Chrome, 375 px | Вхід із тестовою відповіддю Google, вкладки кабінету орендаря і власника, розрахунок та бронювання, створення оголошення, завантаження PNG, фото в картці та og:image, вихід. Перевірено фільтри, сортування, пагінацію, повернення через навігаційний ланцюжок, перемикання UA → EN → UA і збереження canonical при HTTP 503 |
+| Адаптивність і посилання | Також перевірено вибрані сторінки при 320, 390, 768 та 1366 px. Горизонтального переповнення не виявлено. 72 унікальні внутрішні адреси й ресурси відповіли 200. Перевірено цілі #booking, #map, #contacts, #faq. У фінальному прогоні не виявлено помилок React або JavaScript |
+| Supabase й Docker | Пройшли тести конфігурації TLS, вибору режиму та сховища із заміною мережевого транспорту. docker compose config --quiet успішний |
 
-### Lighthouse Mobile
+У першому прискореному прогоні Chrome перевищив обмеження 120 API-запитів за хвилину й отримав 429. У фінальному прогоні 204 запити розподілено в часі, ліміт застосунку збережено. Очікувані 401, 404 та змодельовані 503 перевірено окремо.
+
+### Lighthouse Mobile під час попереднього етапу
 
 Локальна production-збірка Express, сторінка /orenda-elektrovelosypediv-lviv, тестове джерело з 35 моделями без реальних фотографій. По одному запуску на етап. Результати не описують холодний старт Render, затримки Supabase чи реальних відвідувачів.
 
@@ -53,11 +80,14 @@ Vite збирає SPA та JSON вбудованих статей. На Render E
 | Після резервування місця та поділу JS | 89 | 100 | 94 | 0,9 с | 3,8 с | 0 | 0 мс |
 | З Brotli | 97 | 100 | 94 | 0,8 с | 2,6 с | 0 | 0 мс |
 
-## Обмеження й подальша перевірка
+## Що залишилося неперевіреним
 
-- backend/tests/integration/flow.test.js викликає POST /api/auth/dev-login. Маршрут відсутній, повертається 404 замість 200. Збій відтворений також на чистій копії ac03610. Для актуалізації сценарію потрібна окрема адаптація тесту до чинного API. Тест не приховували і не вмикали додатковий спосіб входу.
-- Каталог і категорії поки читають усю публічну вибірку перед розбиттям. Зі зростанням каталогу варто виміряти SQL та обсяг API. Відфільтровані результати формуються в браузері, сервер показує базову канонічну сторінку.
-- Перевірено наявні автоматизовані тести Google. Не виконувались реальний вхід Google, перевірка індексації в Search Console, запуск Docker-контейнерів і вимірювання оновленого сайту на Render. Після публікації варто повторити Lighthouse для сторінок із реальними фото й перевірити sitemap у Search Console. Push, merge та deploy не виконувалися.
+- Вхід із реальним обліковим записом Google, перевірка підпису Google у мережі, дозволені origin та cookie на розгорнутому HTTPS-домені. У Chrome імітовано Google Identity Services та відповідь verifyIdToken, у тесті production-конфігурації перевірено атрибути cookie.
+- З’єднання з реальним Supabase, фактична схема й політики доступу, bucket, завантаження через мережу та чинні фотографії користувачів. Не перевіряли надсилання листів SMTP, реальні тайли карти, зовнішні соціальні посилання та фізичні IoT-пристрої.
+- Збірка й запуск контейнерів Docker, оскільки daemon недоступний. Фактичний Render Free, холодний запуск, змінні середовища сервісу й навантаження на Supabase Free не вимірювали. На Render мають залишатися доступними frontend/src та frontend/dist.
+- Перевірка індексації у Search Console, зовнішні валідатори Schema.org і реальні прев’ю соцмереж. Перевірка JSON-LD локальна. Не проводили перемикання домену, перевірку DNS/TLS і реального 301.
+- На фізичних пристроях та в Safari і Firefox не тестували. У Chrome перевіряли ключові сценарії, без повного перебору всіх ролей, варіантів форм і локалізації кожного тексту. Статті й канонічні метадані українські. Повторний Lighthouse після фінальних правок не запускали.
+- Сервер і браузер отримують повну вибірку публічного каталогу перед пагінацією. При зростанні кількості моделей варто виміряти SQL та обсяг API. Сервер віддає канонічну сторінку, користувацькі фільтри застосовує React. Перевірки вмісту охоплюють тестовий каталог і вбудовані статті.
 
 ## Render
 
@@ -71,18 +101,22 @@ Vite збирає SPA та JSON вбудованих статей. На Render E
 
 ## Локальна перевірка
 
-Запускати з кореня репозиторію. За відсутності залежностей виконайте `npm --prefix frontend ci` і `npm --prefix backend ci`.
+Запускайте з кореня репозиторію. За відсутності залежностей виконайте `npm --prefix frontend ci` і `npm --prefix backend ci`. Для повного прогону створіть **окрему порожню одноразову локальну БД** та задайте TEST_DATABASE_URL для неї. Команди ініціалізації нижче призначені лише для такої БД і потребують psql. Використовуйте чисте локальне оточення без production-конфігурації.
 
 ```sh
 npm --prefix frontend run build
 npm --prefix frontend run lint
 npm --prefix frontend test
+psql "${TEST_DATABASE_URL:?Set disposable local database URL}" -v ON_ERROR_STOP=1 -f backend/init.sql
+psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/test_schema.sql
+node -e "const { Database } = require('./backend/src/infrastructure/db/Database'); const db = new Database(process.env.TEST_DATABASE_URL); require('./backend/src/infrastructure/db/prepare').prepare(db).finally(() => db.close())"
+psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/seed.sql
 npm --prefix backend test
 node --test backend/tests/integration/render.test.js backend/tests/integration/seo.test.js
 docker compose config --quiet
 ```
 
-Для ручної перевірки використовуйте окрему локальну PostgreSQL зі схемою backend/init.sql і, за потреби, backend/seed.sql. За налаштованого локального Compose їх завантажує `docker compose up -d postgres` на новому томі. Задайте TEST_DATABASE_URL у поточному терміналі лише для тестової бази. Backend при старті виконує підготовку схеми й фонові завдання.
+Для ручної перевірки запустіть Express із підготовленою тестовою БД. Backend при старті виконує підготовку схеми й фонові завдання.
 
 ```sh
 RENDER=true NODE_ENV=development PORT=5001 SITE_URL=http://127.0.0.1:5001 \
@@ -104,33 +138,39 @@ curl -I "$base/catalog/999999999"
 
 За наявності щонайменше 10 оголошень перейдіть на /catalog?page=2. Відкрийте картку з цієї сторінки й перевірте canonical без параметрів. Порівняйте вихідний HTML з вкладкою Elements після переходів без оновлення. Для мобільного аудиту в Chrome виберіть Lighthouse → Mobile. Звичайний Vite dev server не генерує серверний HTML Express.
 
-## Усі змінені й створені файли
+## Підготовка до публікації на GitHub
 
-### Змінені (17)
+Після рев’ю додано правило для локальних TLS-ключів у `.gitignore`. Файл `nginx/certs/nginx.key` для localhost вилучено з індексу Git зі збереженням локальної копії. Він залишається у попередніх комітах. Для окремого HTTPS-проксі потрібен власний ключ і відповідний сертифікат.
+
+## Перелік файлів SEO та фінального рев’ю
+
+Перші дві групи — первинні 33 файли рев’ю. Позначка **оновлено** вказує на додаткові локальні зміни після коміту `1276e69`.
+
+### Змінені в SEO-коміті (17)
 
 - `backend/src/infrastructure/repositories/PgCatalogRepository.js`
-- `backend/src/interfaces/http/publicPages.js`
+- `backend/src/interfaces/http/publicPages.js` **оновлено**
 - `frontend/src/App.jsx`
 - `frontend/src/domain/entities/defaultPosts.js`
 - `frontend/src/infrastructure/repositories/blogRepository.js`
 - `frontend/src/presentation/components/Footer.jsx`
 - `frontend/src/presentation/components/PopularModels.jsx`
-- `frontend/src/presentation/components/VehicleArt.jsx`
+- `frontend/src/presentation/components/VehicleArt.jsx` **оновлено**
 - `frontend/src/presentation/components/account/Articles.jsx`
-- `frontend/src/presentation/components/catalog/CatalogCard.jsx`
+- `frontend/src/presentation/components/catalog/CatalogCard.jsx` **оновлено**
 - `frontend/src/presentation/components/vehicle/Gallery.jsx`
-- `frontend/src/presentation/pages/BlogPage.jsx`
-- `frontend/src/presentation/pages/BlogPostPage.jsx`
-- `frontend/src/presentation/pages/CatalogPage.jsx`
+- `frontend/src/presentation/pages/BlogPage.jsx` **оновлено**
+- `frontend/src/presentation/pages/BlogPostPage.jsx` **оновлено**
+- `frontend/src/presentation/pages/CatalogPage.jsx` **оновлено**
 - `frontend/src/presentation/pages/ContentPages.css`
-- `frontend/src/presentation/pages/VehiclePage.jsx`
+- `frontend/src/presentation/pages/VehiclePage.jsx` **оновлено**
 - `frontend/vite.config.js`
 
-### Створені (16)
+### Створені в SEO-коміті (16)
 
 - `.env.example`
-- `SEO_REPORT.md`
-- `backend/tests/integration/seo.test.js`
+- `SEO_REPORT.md` **оновлено**
+- `backend/tests/integration/seo.test.js` **оновлено**
 - `frontend/public/bike.png`
 - `frontend/public/moped.png`
 - `frontend/public/owner.png`
@@ -140,8 +180,18 @@ curl -I "$base/catalog/999999999"
 - `frontend/public/terms.png`
 - `frontend/public/work.png`
 - `frontend/src/domain/entities/guides.js`
-- `frontend/src/domain/seo.js`
+- `frontend/src/domain/seo.js` **оновлено**
 - `frontend/src/domain/services.js`
-- `frontend/src/presentation/hooks/useSeo.js`
+- `frontend/src/presentation/hooks/useSeo.js` **оновлено**
 - `frontend/src/presentation/pages/ServicePage.jsx`
 
+### Додатково змінені під час фінальної перевірки (8)
+
+- `backend/test_schema.sql`
+- `backend/tests/integration/flow.test.js`
+- `backend/tests/integration/render.test.js`
+- `frontend/src/domain/catalog/filters.js`
+- `frontend/src/presentation/content/rentalTerms.js`
+- `frontend/src/presentation/pages/AccountPage.jsx`
+- `frontend/src/presentation/pages/NotFoundPage.jsx`
+- `frontend/src/presentation/pages/RentalTermsPage.jsx`

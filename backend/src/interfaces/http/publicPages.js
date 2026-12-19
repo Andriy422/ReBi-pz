@@ -106,7 +106,9 @@ function publicPages(app, { frontendDir, catalogRepository, services }) {
   });
   // Vite fingerprints these resources. Negotiate only known, precompressed files.
   const assetDir = path.join(frontendDir, 'assets');
-  const compressed = new Set(fs.existsSync(assetDir) ? fs.readdirSync(assetDir).filter(name => name.endsWith('.br')) : []);
+  const compressed = new Set(
+    fs.existsSync(assetDir) ? fs.readdirSync(assetDir).filter((name) => name.endsWith('.br')) : [],
+  );
   app.get(/^\/assets\/([\w.-]+\.(?:js|css))$/, (req, res, next) => {
     const asset = req.params[0];
     if (!compressed.has(asset + '.br')) return next();
@@ -122,17 +124,20 @@ function publicPages(app, { frontendDir, catalogRepository, services }) {
     const route = req.path.replace(/\/+$/, '') || '/';
     res.set('Cache-Control', 'no-cache');
     try {
-      const [{ pageInfo, headTags, pageSize, catalogPath, articleBlocks }, categories, { rateLabel }] =
-        await shared;
-      const page = Number(req.query.page ?? 1);
+      const [
+        { pageInfo, headTags, pageSize, catalogPath, catalogPage, isVehiclePath, articleBlocks },
+        categories,
+        { rateLabel },
+      ] = await shared;
+      const page = route === '/catalog' ? catalogPage(new URL(req.originalUrl, origin).searchParams) : 1;
       let info = pageInfo(route, page);
       let content = '';
       const card = (v) =>
         `<article><h2><a href="/catalog/${v.id}">${escape(v.name)}</a></h2><p>${escape(rateLabel(v, true))}</p><a href="/catalog/${v.id}#booking">До бронювання</a></article>`;
-      if (route === '/catalog') {
+      if (route === '/catalog' && page !== null) {
         const vehicles = await catalogRepository.publicPages();
         const count = Math.max(1, Math.ceil(vehicles.length / pageSize));
-        if (!Number.isSafeInteger(page) || page < 1 || page > count || Array.isArray(req.query.page)) info = null;
+        if (page > count) info = null;
         else {
           content = vehicles
             .slice((page - 1) * pageSize, page * pageSize)
@@ -150,7 +155,7 @@ function publicPages(app, { frontendDir, catalogRepository, services }) {
         content +=
           '<h2>Питання та відповіді</h2>' +
           category.faq.map(([q, , a]) => `<h3>${escape(q)}</h3><p>${escape(a)}</p>`).join('');
-      } else if (/^\/catalog\/[1-9]\d{0,15}$/.test(route)) {
+      } else if (isVehiclePath(route)) {
         const [v] = await catalogRepository.publicPages(route.split('/')[2]);
         if (v) {
           info = pageInfo(route, 1, v);
