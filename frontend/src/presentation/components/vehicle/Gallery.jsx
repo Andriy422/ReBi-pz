@@ -27,18 +27,18 @@ export default function Gallery({ model }) {
             onClick={() => dialog.current.showModal()}
             aria-label={t('Збільшити фото', 'Enlarge photo')}
           >
-            <img src={photos[index]} alt={name} />
+            <img fetchPriority="high" src={photos[index]} alt={name + t(' — фото ', ' — photo ') + (index + 1)} />
           </button>
           <div className="gallery__thumbs">
             {photos.map((url, i) => (
               <button key={url} className={index === i ? 'is-active' : ''} onClick={() => setIndex(i)}>
-                <img src={url} alt={name + ' · ' + (i + 1)} />
+                <img loading="lazy" src={url} alt={name + ' · ' + (i + 1)} />
               </button>
             ))}
           </div>
           <dialog ref={dialog}>
             <button onClick={() => dialog.current.close()}>{t('Закрити ✕', 'Close ✕')}</button>
-            <img src={photos[index]} alt={name} />
+            <img loading="lazy" src={photos[index]} alt={name + t(' — фото ', ' — photo ') + (index + 1)} />
           </dialog>
         </>
       ) : (

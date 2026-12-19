@@ -1,3 +1,4 @@
+import { services } from '../../domain/services'
 import { t } from '../../language'
 import { Link } from 'react-router-dom'
 import './Footer.css'
@@ -8,6 +9,7 @@ const columns = [
     [
       [t('Каталог', 'Catalog'), '/catalog'],
       [t('Карта', 'Map'), '/#map'],
+      ...services.map(s => [t(...s.label), s.path]),
     ],
   ],
   [

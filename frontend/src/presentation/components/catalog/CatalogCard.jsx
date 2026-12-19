@@ -10,6 +10,7 @@ import './CatalogCard.css'
 // view: 'grid' (сітка) | 'list' (список)
 export default function CatalogCard({
   model,
+  priority,
   view = 'grid',
   query,
   saved,
@@ -22,14 +23,14 @@ export default function CatalogCard({
 
   return (
     <article className={`ccard ccard--${view}`}>
-      <Link to={`/catalog/${model.id}?${query}`} className="ccard__photo">
-        <VehicleArt model={model} />
+      <Link to={`/catalog/${model.id}${query ? '?' + query : ''}`} className="ccard__photo">
+        <VehicleArt priority={priority} model={model} />
       </Link>
 
       <div className="ccard__info">
         <span className="ccard__type">{vehicleTypeLabel[model.type]}</span>
         <h3>
-          <Link to={`/catalog/${model.id}?${query}`}>{model.name}</Link>
+          <Link to={`/catalog/${model.id}${query ? '?' + query : ''}`}>{model.name}</Link>
         </h3>
         <p className="ccard__specs">
           {model.rangeKm}
@@ -69,7 +70,7 @@ export default function CatalogCard({
           {rateLabel(model)}
         </strong>
         {!model.available && <small>{model.inRental?t('В оренді','On rent'):t('Заброньовано','Reserved')}</small>}
-        <Button to={`/catalog/${model.id}?${query}`}>{t('Забронювати', 'Book now')}</Button>
+        <Button to={`/catalog/${model.id}${query ? '?' + query : ''}`}>{t('Забронювати', 'Book now')}</Button>
       </div>
     </article>
   )

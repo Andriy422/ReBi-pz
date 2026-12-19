@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { useSeo } from '../hooks/useSeo'
 import { rateLabel } from '../../domain/catalog/rates'
 import { t } from '../../language'
 import { Link, useParams, useLocation } from 'react-router-dom'
@@ -16,16 +18,21 @@ import './VehiclePage.css'
 
 export default function VehiclePage() {
   const { user } = useAuth()
-  const { search } = useLocation()
+  const { search, hash } = useLocation()
   const { models } = useCatalog()
   const { id } = useParams()
   const { model, loading, error } = useCatalogItem(id)
+  useSeo(model ?? null, loading)
+  useEffect(() => {
+    if (model && hash === '#booking') document.getElementById('booking')?.scrollIntoView()
+  }, [hash, model])
 
   return (
     <PageLayout>
       <div className="vehicle">
         <nav className="vehicle__crumbs">
-          <Link to={'/catalog' + search}>{t('Каталог', 'Catalog')}</Link> / <span>{model ? model.name : '…'}</span>
+          <Link to="/">ReBi</Link> / <Link to={'/catalog' + search}>{t('Каталог', 'Catalog')}</Link> /{' '}
+          <span>{model ? model.name : '…'}</span>
         </nav>
 
         {loading && <p className="vehicle__note">{t('Завантаження…', 'Loading…')}</p>}
@@ -88,7 +95,9 @@ export default function VehiclePage() {
                     </Button>
                   </div>
                 ) : (
-                  <BookingForm key={model.id} model={model} />
+                  <div id="booking">
+                    <BookingForm key={model.id} model={model} />
+                  </div>
                 )}
               </div>
             </div>

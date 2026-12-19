@@ -1,6 +1,15 @@
-export default function VehicleArt({ model }) {
+export default function VehicleArt({ model, priority = false }) {
   if (model.photos?.length)
-    return <img className="ride-art" src={model.photos[0]} alt={model.name} loading="lazy" />
+    return (
+      <img
+        className="ride-art"
+        src={model.photos[0]}
+        alt={model.name}
+        loading={priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : 'auto'}
+        decoding="async"
+      />
+    )
   const moped = model.type === 'moped'
   const accent = ['#f36a24', '#3c8479', '#6887ac', '#df9230'][model.id % 4]
   return (

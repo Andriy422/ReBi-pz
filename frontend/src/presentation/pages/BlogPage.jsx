@@ -1,3 +1,4 @@
+import { articleBlocks } from '../../domain/seo'
 import { t } from '../../language'
 import { Link } from 'react-router-dom'
 import VehicleArt from '../components/VehicleArt'
@@ -22,24 +23,35 @@ export default function BlogPage() {
 
         {posts && (
           <div className="posts">
-            {posts.map((p) => (
-              <article key={p.slug} className="post-card">
-                <div className="post-card__cover" aria-hidden="true">
-                  <VehicleArt model={{ id: p.slug.length, type: 'bike' }} />
-                </div>
-                <small>
-                  {formatDate(p.date)} · {p.readMinutes}
-                  {t(' хв читання', ' min read')}
-                </small>
-                <h2>
-                  <Link to={`/blog/${p.slug}`}>{p.title}</Link>
-                </h2>
-                <p>{p.excerpt}</p>
-                <Link to={`/blog/${p.slug}`} className="post-card__more">
-                  {t('Читати →', 'Read →')}
-                </Link>
-              </article>
-            ))}
+            {posts.map((p, i) => {
+              const cover = articleBlocks(p.body).find((b) => b.tag === 'img')
+              return (
+                <article key={p.slug} className="post-card">
+                  <div className="post-card__cover" aria-hidden="true">
+                    <VehicleArt
+                      priority={i === 0}
+                      model={{
+                        id: p.slug.length,
+                        type: 'bike',
+                        name: cover?.text,
+                        photos: cover ? [cover.url] : [],
+                      }}
+                    />
+                  </div>
+                  <small>
+                    {p.date && formatDate(p.date) + ' · '} {p.readMinutes}
+                    {t(' хв читання', ' min read')}
+                  </small>
+                  <h2>
+                    <Link to={`/blog/${p.slug}`}>{p.title}</Link>
+                  </h2>
+                  <p>{p.excerpt}</p>
+                  <Link to={`/blog/${p.slug}`} className="post-card__more">
+                    {t('Читати →', 'Read →')}
+                  </Link>
+                </article>
+              )
+            })}
           </div>
         )}
       </div>

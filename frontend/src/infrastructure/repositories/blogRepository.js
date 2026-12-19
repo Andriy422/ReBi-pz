@@ -1,12 +1,13 @@
 import { getJson } from '../http/httpClient'
 import { createBlogPost } from '../../domain/entities/blogPost'
-import { posts as defaults } from '../../domain/entities/defaultPosts'
-
-const posts = defaults.map(createBlogPost)
 
 export function makeBlogRepository() {
   async function findAll() {
-    const articles = await getJson('/api/articles')
+    const [articles, { posts: defaults }] = await Promise.all([
+      getJson('/api/articles'),
+      import('../../domain/entities/defaultPosts'),
+    ])
+    const posts = defaults.map(createBlogPost)
     return [...articles.map(createBlogPost), ...posts.filter((p) => !articles.some((a) => a.slug === p.slug))]
   }
   return {

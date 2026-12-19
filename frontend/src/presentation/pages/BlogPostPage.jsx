@@ -1,3 +1,5 @@
+import { articleBlocks } from '../../domain/seo'
+import { useSeo } from '../hooks/useSeo'
 import { t } from '../../language'
 import { Link, useParams } from 'react-router-dom'
 import PageLayout from '../components/PageLayout'
@@ -12,6 +14,7 @@ export default function BlogPostPage() {
   const { slug } = useParams()
   const { data: post, loading, error } = useAsyncData(() => container.getBlogPost(slug), slug)
 
+  useSeo(post ?? null, loading)
   return (
     <PageLayout>
       <div className="page">
@@ -27,12 +30,28 @@ export default function BlogPostPage() {
           <article className="article">
             <h1>{post.title}</h1>
             <span className="article__meta">
-              {formatDate(post.date)} · {post.readMinutes}
+              {post.date && formatDate(post.date) + ' · '} {post.readMinutes}
               {t(' хв читання', ' min read')}
             </span>
-            {post.body.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
-            ))}
+            <p>{post.excerpt}</p>
+            {articleBlocks(post.body).map(({ tag: Tag, url, text, items }, i) => {
+              if (Tag === 'img') return <img key={i} src={url} alt={text} loading={i ? 'lazy' : 'eager'} />
+              if (Tag === 'a')
+                return (
+                  <Link key={i} to={url}>
+                    {text}
+                  </Link>
+                )
+              if (Tag === 'ul')
+                return (
+                  <ul key={i}>
+                    {items.map((line, j) => (
+                      <li key={j}>{line}</li>
+                    ))}
+                  </ul>
+                )
+              return <Tag key={i}>{text}</Tag>
+            })}
           </article>
         )}
       </div>

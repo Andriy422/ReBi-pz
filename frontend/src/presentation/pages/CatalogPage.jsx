@@ -1,7 +1,10 @@
+import NotFoundPage from './NotFoundPage'
+import { useSeo } from '../hooks/useSeo'
+import { pageSize } from '../../domain/seo'
 import { rateLabel } from '../../domain/catalog/rates'
 import { t } from '../../language'
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useApi, useAction } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
 import { useAuthModal } from '../hooks/useAuthModal'
@@ -50,14 +53,24 @@ export default function CatalogPage() {
   const favorites = useApi(user ? 'favorites' : null, action.version)
   const stations = useApi('stations')
   const start = params.get('start') || ''
-  const district = searchDistrict(params)
+  const district = params.has('district') ? searchDistrict(params) : ''
   const station = params.get('station') || ''
   const [compared, compare] = useState([])
-  const [limit, show] = useState(9)
+  const page = Number(params.get('page') ?? 1)
+  const [extra, show] = useState(0)
+  const offset = (page - 1) * pageSize
+  const limit = offset + pageSize + extra
+  function pageUrl(n) {
+    const query = new URLSearchParams(params)
+    if (n === 1) query.delete('page')
+    else query.set('page', n)
+    return '/catalog' + (query.size ? '?' + query : '')
+  }
   function period(key, value) {
     const next = new URLSearchParams(params)
     if (key === 'district') next.delete('station')
-    show(9)
+    show(0)
+    next.delete('page')
     if (key === 'station' && !value) next.set('district', '')
     if (value || key === 'district') next.set(key, value)
     else next.delete(key)
@@ -78,10 +91,11 @@ export default function CatalogPage() {
     for (const type of next.types) query.append('type', type)
     if (next.query) query.set('q', next.query)
     else query.delete('q')
-    show(9)
+    show(0)
+    query.delete('page')
     setParams(query, { replace: true, state: { catalog: next } })
   }
-  const [sort, setSort] = useState('newest')
+  const sort = params.get('sort') || 'newest'
   const [view, setView] = useState('grid')
   const [resetVersion, setResetVersion] = useState(0)
   const [panelOpen, setPanelOpen] = useState(false)
@@ -107,7 +121,7 @@ export default function CatalogPage() {
     updateFilters(defaultFilters)
     setResetVersion((n) => n + 1)
     setParams({ district: '' }, { replace: true })
-    show(9)
+    show(0)
   }
 
   // Escape закриває шторку фільтрів
@@ -120,11 +134,22 @@ export default function CatalogPage() {
     return () => document.removeEventListener('keydown', onKey)
   }, [panelOpen])
 
+  const invalid =
+    !Number.isSafeInteger(page) ||
+    page < 1 ||
+    params.getAll('page').length > 1 ||
+    (!loading && !error && page > Math.max(1, Math.ceil(models.length / pageSize)))
+  useSeo(!invalid, loading && !invalid)
+  if (invalid) return <NotFoundPage />
+
   return (
     <PageLayout>
       <div className="catalog">
         <header className="catalog__head">
-          <h1>{t('Каталог транспорту', 'Vehicle catalog')}</h1>
+          <h1>
+            {t('Каталог транспорту', 'Vehicle catalog')}
+            {page > 1 && t(' — сторінка ', ' — page ') + page}
+          </h1>
 
           <form className="catalog__search" onSubmit={(e) => e.preventDefault()}>
             <input
@@ -172,9 +197,7 @@ export default function CatalogPage() {
                   .map((m) => (
                     <div key={m.id}>
                       <strong>{m.name}</strong>
-                      <p>
-                        {rateLabel(m)}
-                      </p>
+                      <p>{rateLabel(m)}</p>
                       <p>
                         {t('Запас ходу · ', 'Range · ')}
                         {m.rangeKm}
@@ -261,7 +284,7 @@ export default function CatalogPage() {
 
                 <label className="catalog__sort">
                   <span>{t('Сортування:', 'Sort by')}</span>
-                  <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                  <select value={sort} onChange={(e) => period('sort', e.target.value)}>
                     {sortOptions.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
@@ -303,8 +326,9 @@ export default function CatalogPage() {
             )}
 
             <div className={`catalog__list catalog__list--${view}`}>
-              {results.slice(0, limit).map((m) => (
+              {results.slice(offset, limit).map((m, i) => (
                 <CatalogCard
+                  priority={i === 0}
                   key={m.id}
                   model={m}
                   view={view}
@@ -319,8 +343,26 @@ export default function CatalogPage() {
                 />
               ))}
             </div>
+            {results.length > pageSize && (
+              <nav className="pager" aria-label={t('Сторінки каталогу', 'Catalog pages')}>
+                {Array.from({ length: Math.ceil(results.length / pageSize) }, (_, i) => (
+                  <Link
+                    key={i}
+                    to={pageUrl(i + 1)}
+                    state={{ catalog: filters }}
+                    aria-current={page === i + 1 ? 'page' : undefined}
+                    onClick={() => {
+                      show(0)
+                      window.scrollTo(0, 0)
+                    }}
+                  >
+                    {i + 1}
+                  </Link>
+                ))}
+              </nav>
+            )}
             {results.length > limit && (
-              <Button onClick={() => show(limit + 9)}>{t('Показати більше', 'Show more')}</Button>
+              <Button onClick={() => show(extra + pageSize)}>{t('Показати більше', 'Show more')}</Button>
             )}
           </section>
         </div>
