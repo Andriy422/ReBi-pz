@@ -1,12 +1,11 @@
 // INTERFACES: панель адміністратора.
 const { parse, schemas } = require('../schemas');
-const { notFound } = require('../../../domain/errors');
 
 const run = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
 
 class AdminController {
-  constructor({ moderation, userAdmin, accessoryAdmin, storage }) {
-    Object.assign(this, { moderation, userAdmin, accessoryAdmin, storage });
+  constructor({ moderation, userAdmin, accessoryAdmin }) {
+    Object.assign(this, { moderation, userAdmin, accessoryAdmin });
   }
 
   queue = run(async (req, res) => res.json(await this.moderation.queue(parse(schemas.moderationQueueQuery, req.query))));
@@ -31,22 +30,6 @@ class AdminController {
   unblock = run(async (req, res) => {
     const { id } = parse(schemas.idParams, req.params);
     res.json(await this.moderation.unblock({ id }));
-  });
-
-  documents = run(async (req, res) => {
-    const { id } = parse(schemas.idParams, req.params);
-    res.json(await this.moderation.listDocuments({ vehicleId: id }));
-  });
-
-  documentFile = run(async (req, res) => {
-    const { id } = parse(schemas.idParams, req.params);
-    const doc = await this.moderation.getDocument({ id });
-    const file = this.storage.privatePath(doc.storageKey);
-    if (!file) throw notFound('Файл не знайдено');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.type(doc.mimeType || 'application/octet-stream');
-    res.sendFile(file, (err) => err && !res.headersSent && res.status(404).json({ error: 'Файл не знайдено' }));
   });
 
   users = run(async (req, res) => res.json(await this.userAdmin.list(parse(schemas.usersQuery, req.query))));

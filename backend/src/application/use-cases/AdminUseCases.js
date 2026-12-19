@@ -33,16 +33,6 @@ class ModerationUseCases {
     if (!(await this.adminRepository.unblock(id))) throw notFound('Транспорт не знайдено');
     return { id, isBlocked: false };
   }
-
-  listDocuments({ vehicleId }) {
-    return this.adminRepository.listDocuments(vehicleId);
-  }
-
-  async getDocument({ id }) {
-    const doc = await this.adminRepository.getDocument(id);
-    if (!doc) throw notFound('Документ не знайдено');
-    return doc;
-  }
 }
 
 class UserAdminUseCases {

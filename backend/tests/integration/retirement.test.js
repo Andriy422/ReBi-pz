@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { Database } = require('../../src/infrastructure/db/database');
+const { Database } = require('../../src/infrastructure/db/Database');
 const { PgLandlordRepository } = require('../../src/infrastructure/repositories/PgLandlordRepository');
 
 test('Retirement requires ownership, preserves history and cannot be reversed', {

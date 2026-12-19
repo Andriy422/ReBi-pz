@@ -10,7 +10,7 @@
 - **Помилки:** `{ "error": "Текст українською", "details": [...] }`. Статуси: 400 некоректні дані, 401 немає/недійсний токен, 403 немає прав або акаунт заблоковано, 404, 409 конфлікт (наприклад, період зайнятий), 413 файл завеликий, 429 забагато запитів.
 - **Пагінація:** `?page=1&limit=12` → `{ items, total, page, pages }`.
 - **Мова:** `?lang=uk|en` у каталозі й картці обирає `title`/`description`.
-- У режимі `REBI_DB_MODE=local` фото доступні за `/uploads/<файл>`. У режимі `supabase` API повертає повні публічні URL фотографій із бакета `rebi-photos`. Приватні документи залишаються на диску бекенда.
+- У режимі `REBI_DB_MODE=local` фото доступні за `/uploads/<файл>`. У режимі `supabase` API повертає повні публічні URL фотографій із бакета `rebi-photos`.
 
 ## Вхід через Google (для фронтенду)
 
@@ -90,7 +90,6 @@
 | `POST /landlord/vehicles/:id/status` `{status: free\|maintenance\|retired}` | Приховування та видалення заборонено за відкритих бронювань (409). Статус retired остаточно прибирає оголошення з каталогу й кабінету власника, зберігаючи історію оренд. Подальше редагування повертає 404. |
 | `POST /landlord/vehicles/:id/tariffs` | Тарифи |
 | `POST /landlord/vehicles/:id/photos` | multipart, поле `photos` (до 10, JPEG/PNG/WebP, ≤5 МБ) |
-| `POST /landlord/vehicles/:id/documents` | multipart: `docType=registration\|purchase_receipt\|other`, `file` (PDF/зображення ≤10 МБ) |
 | `GET/POST /landlord/stations`, `POST /landlord/stations/:id` | Свої станції видачі. Для нової точки у Львові достатньо назви та координат. Без адреси API підставить координати. Введена адреса має містити назву вулиці та номер будинку. |
 | `GET /landlord/bookings` | Заявки на мій транспорт |
 | `POST /landlord/bookings/:id/confirm` | Підтвердити заявку |
@@ -109,7 +108,7 @@
   "tariffs": { "priceHour": 50, "priceDay": 300, "priceWeek": 1500, "priceMonth": 5000, "depositAmount": 2000 }
 }
 ```
-Нове оголошення одразу доступне в каталозі зі статусом `published`. Фото й документи необов’язкові. Мінімальний вік водія: велосипед 14, мопед 16; посвідчення потрібне, якщо потужність мотора більша за `LICENSE_POWER_THRESHOLD_W`.
+Нове оголошення одразу доступне в каталозі зі статусом `published`. Фото необов’язкові. Нове фото повертає відхилене оголошення на повторну модерацію. Мінімальний вік водія: велосипед 14, мопед 16; посвідчення потрібне, якщо потужність мотора більша за `LICENSE_POWER_THRESHOLD_W`.
 
 ## Адміністратор (роль `admin`)
 
@@ -119,7 +118,6 @@
 | `POST /admin/vehicles/:id/approve` | Схвалити оголошення з черги |
 | `POST /admin/vehicles/:id/reject` `{comment}` | Відхилити з коментарем |
 | `POST /admin/vehicles/:id/block` `{reason}` / `unblock` | Примусово зняти з публікації / повернути |
-| `GET /admin/vehicles/:id/documents`, `GET /admin/documents/:id` | Документи транспорту (приватні, лише адмін) |
 | `GET /admin/users?search=&role=&blacklisted=` | Користувачі |
 | `POST /admin/users/:id/blacklist` `{blocked: true\|false, reason}` | Чорний список (заблокований одразу втрачає доступ) |
 
@@ -130,7 +128,7 @@ Docker Compose спрямовує пошту на локальний Mailpit (ht
 ## Додаткові маршрути
 
 - GET /favorites та POST /favorites/:id з JSON `{"selected":true}` керують обраним поточного користувача.
-- POST /auth/close вимагає email користувача, анонімізує профіль і знімає з прокату його транспорт. Історія і документи зберігаються.
+- POST /auth/close вимагає email користувача, анонімізує профіль і знімає з прокату його транспорт. Історія оренд зберігається.
 - GET /articles повертає опубліковані статті. GET і POST /admin/articles доступні адміністратору.
 - GET /admin/stats, /admin/bookings, /admin/vehicles повертають статистику, бронювання й оголошення.
 - GET і POST /admin/stations керують станціями платформи. POST /admin/stations/:id змінює станцію.

@@ -12,7 +12,6 @@ function storageOrigin(user) {
   return 'https://' + ref + '.supabase.co';
 }
 
-// Private documents stay outside the public photo bucket.
 class SupabasePhotoStorage extends LocalFileStorage {
   #key;
   #fetch;

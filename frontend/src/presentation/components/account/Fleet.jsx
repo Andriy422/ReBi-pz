@@ -6,7 +6,7 @@ import { useApi, useAction } from '../../hooks/useApi'
 import { Reservations } from './Reservations'
 import { HttpError } from '../../../infrastructure/http/httpClient'
 
-function Upload({ base, action, document = false }) {
+function Upload({ base, action }) {
   const [success, setSuccess] = useState(false)
   async function submit(e) {
     e.preventDefault()
@@ -14,7 +14,7 @@ function Upload({ base, action, document = false }) {
     const data = new FormData(form)
     setSuccess(false)
     await action.run(async () => {
-      const res = await fetch('/api/' + base + (document ? '/documents' : '/photos'), {
+      const res = await fetch('/api/' + base + '/photos', {
         method: 'POST',
         body: data,
         headers: { 'X-ReBi': 'upload' },
@@ -31,28 +31,20 @@ function Upload({ base, action, document = false }) {
   }
   return (
     <form className="tools" onSubmit={submit}>
-      {document && (
-        <select name="docType" aria-label={t('Тип документа', 'Document type')}>
-          <option value="registration">{t('Техпаспорт', 'Registration')}</option>
-          <option value="purchase_receipt">{t('Чек придбання', 'Purchase receipt')}</option>
-        </select>
-      )}
-      {!document && (
-        <label className="acc-switch">
-          <input type="checkbox" name="frames" />
-          {t('Кадри для огляду 360°', '360° frames')}
-        </label>
-      )}
+      <label className="acc-switch">
+        <input type="checkbox" name="frames" />
+        {t('Кадри для огляду 360°', '360° frames')}
+      </label>
       <input
         type="file"
-        name={document ? 'file' : 'photos'}
-        aria-label={document ? t('Документ', 'Document') : t('Фото', 'Photos')}
+        name="photos"
+        aria-label={t('Фото', 'Photos')}
         required
-        multiple={!document}
-        accept={document ? '.pdf,.png,.jpg,.jpeg,.webp' : '.png,.jpg,.jpeg,.webp'}
+        multiple
+        accept=".png,.jpg,.jpeg,.webp"
       />
       <Button variant="secondary" disabled={action.busy}>
-        {document ? t('Додати документ', 'Upload document') : t('Додати фото', 'Upload photos')}
+        {t('Додати фото', 'Upload photos')}
       </Button>
       {success && <small role="status">{t('Завантажено', 'Uploaded')}</small>}
     </form>
@@ -102,6 +94,9 @@ export default function Fleet() {
                     rejected: t('Відхилено', 'Rejected'),
                   }[v.moderationStatus]}{' '}
               {v.moderationComment}
+              {v.moderationStatus === 'rejected' && (
+                <span>{t(' Додайте нове фото, щоб повторно надіслати оголошення на перевірку.', ' Add a new photo to resubmit your listing for review.')}</span>
+              )}
             </p>
             <div className="tools">
               {['approved', 'published'].includes(v.moderationStatus) &&
@@ -163,10 +158,9 @@ export default function Fleet() {
             <Reservations items={v.reservations} action={action} />
             <details>
               <summary>
-                {t('Фото та додаткові документи (необов’язково)', 'Photos and optional documents')}
+                {t('Фото транспорту (необов’язково)', 'Vehicle photos (optional)')}
               </summary>
               <Upload base={base} action={action} />
-              <Upload base={base} action={action} document />
             </details>
           </article>
         )

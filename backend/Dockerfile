@@ -6,7 +6,7 @@ RUN npm ci --omit=dev
 
 COPY . .
 
-# Том для завантажених файлів (фото та документи); користувач node має право запису
+# Том для завантажених файлів (фото); користувач node має право запису
 RUN mkdir -p /app/uploads && chown -R node:node /app/uploads
 USER node
 

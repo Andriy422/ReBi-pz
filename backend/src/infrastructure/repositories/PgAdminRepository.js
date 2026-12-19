@@ -13,7 +13,6 @@ class PgAdminRepository {
               o.range_km, o.max_speed_kmh, o.max_payload_kg, o.power_watts,
               ARRAY(SELECT url FROM vehicle_photos WHERE vehicle_id=v.id ORDER BY sort_order,id) AS photos,
               u.id AS owner_id, u.full_name AS owner_name, u.email AS owner_email,
-              (SELECT COUNT(*) FROM vehicle_documents d WHERE d.vehicle_id = v.id) AS documents_count,
               (SELECT COUNT(*) FROM vehicle_photos p WHERE p.vehicle_id = v.id) AS photos_count,
               COUNT(*) OVER() AS total
          FROM vehicles v
@@ -29,7 +28,6 @@ class PgAdminRepository {
   async getVehicleForModeration(id) {
     const { rows } = await this.database.query(
       `SELECT v.id, v.moderation_status, v.is_blocked,
-              (SELECT COUNT(*) FROM vehicle_documents d WHERE d.vehicle_id = v.id) AS documents_count,
               (SELECT COUNT(*) FROM vehicle_photos p WHERE p.vehicle_id = v.id) AS photos_count
          FROM vehicles v WHERE v.id = $1`,
       [id]
@@ -71,22 +69,6 @@ class PgAdminRepository {
       [id]
     );
     return rows.length > 0;
-  }
-
-  async listDocuments(vehicleId) {
-    const { rows } = await this.database.query(
-      'SELECT id, doc_type, original_name, mime_type, uploaded_at FROM vehicle_documents WHERE vehicle_id = $1 ORDER BY id',
-      [vehicleId]
-    );
-    return camelRows(rows);
-  }
-
-  async getDocument(id) {
-    const { rows } = await this.database.query(
-      'SELECT id, vehicle_id, doc_type, storage_key, original_name, mime_type FROM vehicle_documents WHERE id = $1',
-      [id]
-    );
-    return rows[0] ? camelRow(rows[0]) : null;
   }
 }
 

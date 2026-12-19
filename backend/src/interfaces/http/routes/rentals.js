@@ -1,5 +1,5 @@
 const { requireRole } = require('../middleware/auth');
-const { uploadPhotos, uploadDocument } = require('../upload');
+const { uploadPhotos } = require('../upload');
 const { schemas, parse } = require('../schemas');
 
 function rentalRoutes(router, services, authenticate) {
@@ -123,7 +123,6 @@ function rentalRoutes(router, services, authenticate) {
   router.post('/landlord/vehicles/:id/status', fleet.setStatus);
   router.post('/landlord/vehicles/:id/tariffs', fleet.updateTariffs);
   router.post('/landlord/vehicles/:id/photos', uploadPhotos, fleet.addPhotos);
-  router.post('/landlord/vehicles/:id/documents', uploadDocument, fleet.addDocument);
   router.get('/landlord/stations', fleet.listStations);
   router.post('/landlord/stations', fleet.createStation);
   router.post('/landlord/stations/:id', fleet.updateStation);
@@ -173,8 +172,6 @@ function rentalRoutes(router, services, authenticate) {
     }),
   );
   router.get('/admin/queue', admin.queue);
-  router.get('/admin/vehicles/:id/documents', admin.documents);
-  router.get('/admin/documents/:id', admin.documentFile);
   router.post('/admin/vehicles/:id/approve', admin.approve);
   router.post('/admin/vehicles/:id/reject', admin.reject);
   router.post('/admin/vehicles/:id/block', admin.block);
