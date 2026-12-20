@@ -5,7 +5,8 @@ const { badRequest } = require('../../../domain/errors');
 const run = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
 
 // Станції платформи мають owner_id IS NULL.
-const stationOwner = user => user.role === 'admin' ? { id: null } : user;
+// Адміністратор також може мати особисті точки видачі в /landlord.
+const stationOwner = req => req.route.path.startsWith('/admin/') ? { id: null } : req.user;
 
 class LandlordController {
   constructor(uc) {
@@ -53,14 +54,14 @@ class LandlordController {
     res.status(204).end();
   });
 
-  listStations = run(async (req, res) => res.json(await this.uc.manageStations.list({ user: stationOwner(req.user) })));
+  listStations = run(async (req, res) => res.json(await this.uc.manageStations.list({ user: stationOwner(req) })));
 
-  createStation = run(async (req, res) => res.status(201).json(await this.uc.manageStations.create({ user: stationOwner(req.user), input: parse(schemas.station, req.body) })));
+  createStation = run(async (req, res) => res.status(201).json(await this.uc.manageStations.create({ user: stationOwner(req), input: parse(schemas.station, req.body) })));
 
   updateStation = run(async (req, res) => {
     const { id } = parse(schemas.idParams, req.params);
     const input = parse(schemas.stationUpdate, req.body);
-    res.json(await this.uc.manageStations.update({ user: stationOwner(req.user), id, input }));
+    res.json(await this.uc.manageStations.update({ user: stationOwner(req), id, input }));
   });
 
   calendar = run(async (req, res) => {

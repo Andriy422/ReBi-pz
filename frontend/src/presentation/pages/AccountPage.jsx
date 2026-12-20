@@ -35,7 +35,7 @@ const common = [
 export default function AccountPage() {
   const { user, signOut } = useAuth()
   const sections = [...common]
-  if (user.role === 'landlord')
+  if (['landlord', 'admin'].includes(user.role))
     sections.push(
       { key: 'fleet', label: t('Мій транспорт', 'My vehicles') },
       { key: 'calendar', label: t('Календар', 'Calendar') },

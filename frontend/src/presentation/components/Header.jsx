@@ -28,7 +28,7 @@ export default function Header({ dark = false }) {
   const { pathname, hash } = useLocation()
   const currentSection = pathname === '/' ? (hash === '#top' ? '/' : pathname + hash) : '/' + pathname.split('/')[1]
   const { user } = useAuth()
-  const requests = useApi(user?.role === 'landlord' ? 'landlord/bookings?status=pending&limit=1' : null, 0, 30000)
+  const requests = useApi(['landlord', 'admin'].includes(user?.role) ? 'landlord/bookings?status=pending&limit=1' : null, 0, 30000)
   const { openLogin } = useAuthModal()
   const [open, setOpen] = useState(false)
   const close = (event) => {
@@ -116,7 +116,7 @@ export default function Header({ dark = false }) {
                   <Link to="/account?tab=settings" onClick={close}>
                     {t('Налаштування', 'Settings')}
                   </Link>
-                  {user.role === 'landlord' && (
+                  {['landlord', 'admin'].includes(user.role) && (
                     <>
                       <Link to="/account?tab=requests" onClick={close}>
                         {t('Вхідні заявки', 'Rental requests')}
@@ -145,8 +145,8 @@ export default function Header({ dark = false }) {
                 {t('Увійти', 'Sign in')}
               </Button>
             )}
-            <Button to={user?.role === 'admin' ? '/account?tab=queue' : '/list'} onClick={close}>
-              {user?.role === 'admin' ? t('Модерація', 'Moderation') : t('+ Здати транспорт', '+ List a vehicle')}
+            <Button to="/list" onClick={close}>
+              {t('+ Здати транспорт', '+ List a vehicle')}
             </Button>
           </div>
         </div>

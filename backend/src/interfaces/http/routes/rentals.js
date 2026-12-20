@@ -112,7 +112,7 @@ function rentalRoutes(router, services, authenticate) {
   router.post('/bookings/:id/extend', bookings.extend);
   router.post('/bookings/:id/complete', bookings.complete);
 
-  router.use('/landlord', authenticate, requireRole('landlord'));
+  router.use('/landlord', authenticate, requireRole('landlord', 'admin'));
   router.get('/landlord/bookings', bookings.forLandlord);
   router.post('/landlord/bookings/:id/handover', bookings.handover);
   router.post('/landlord/bookings/:id/confirm', bookings.confirm);

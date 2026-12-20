@@ -353,14 +353,12 @@ export default function ListingPage() {
     removeDraft(draftKey)
     setVersion((n) => n + 1)
   }
-  const current = useApi(id && user?.role === 'landlord' ? 'landlord/vehicles/' + encodeURIComponent(id) : null)
+  const current = useApi(id && ['landlord', 'admin'].includes(user?.role) ? 'landlord/vehicles/' + encodeURIComponent(id) : null)
   return (
     <PageLayout>
       <div className="section">
         {loading || (id && current.loading) ? (
           <p>…</p>
-        ) : user?.role === 'admin' ? (
-          <Button to="/account?tab=vehicles">{t('Керувати оголошеннями', 'Manage listings')}</Button>
         ) : id && !current.data ? (
           <p role="alert">{t('Оголошення недоступне', 'Listing unavailable')}</p>
         ) : (
