@@ -1,31 +1,77 @@
-// Структура-заготовка юридичних документів.
-// УВАГА: це не остаточні тексти. Їх має підготувати й затвердити юрист.
-const draftSections = {
-  offer: [
-    ['Предмет договору', 'Опис послуги оренди електротранспорту та сторін договору.'],
-    ['Порядок бронювання та видачі', 'Правила бронювання, точки видачі й повернення, час оренди.'],
-    ['Вартість оренди', 'Вартість залежить від тарифу, тривалості оренди та обраних аксесуарів.'],
-    ['Відповідальність сторін', 'Відповідальність орендаря та орендодавця, пошкодження, втрата.'],
-    ['Вирішення спорів', 'Порядок розгляду претензій і спорів.'],
-  ],
-  privacy: [
-    ['Які дані ми збираємо', 'Перелік персональних даних і мета їх обробки.'],
-    ['Як ми їх використовуємо', 'Підстави обробки та строки зберігання.'],
-    ['Cookie', 'Які cookie використовує сайт і як керувати згодою.'],
-    ['Права користувача', 'Доступ, виправлення та видалення даних.'],
-    ['Захист даних', 'Заходи безпеки та контакти відповідальної особи.'],
-  ],
-  rules: [
-    ['Безпека руху', 'Шолом, правила дорожнього руху, обмеження швидкості.'],
-    ['Вимоги до водія', 'Вікові обмеження та інші вимоги.'],
-    ['Користування транспортом', 'Заборонені дії, зарядка, паркування.'],
-    ['Поломки та ДТП', 'Що робити у разі поломки, розрядки чи пригоди.'],
-    ['Повернення транспорту', 'Місце й час повернення, перевірка стану.'],
-  ],
-}
+import { t } from '../../language.js'
+
+// Drafts only. Confirm the operator, contract formation and retention schedule before adoption.
+export const contactEmail = import.meta.env.VITE_CONTACT_EMAIL || 'vgunko425@gmail.com'
+const section = (ua, en, bodyUa, bodyEn) => [t(ua, en), t(bodyUa, bodyEn)]
 
 export const legalDocuments = {
-  offer: { title: 'Договір публічної оферти', sections: draftSections.offer },
-  privacy: { title: 'Політика конфіденційності', sections: draftSections.privacy },
-  rules: { title: 'Правила користування', sections: draftSections.rules },
+  offer: {
+    title: t('Публічна оферта про користування ReBi', 'Public offer for use of ReBi'),
+    sections: [
+      section('Роль ReBi', 'What ReBi provides',
+        'ReBi допомагає знайти електровелосипед або електромопед у Львові, порівняти тарифи та подати заявку. Транспорт передає орендодавець, який розмістив оголошення. До видачі з’ясуйте, з ким ви укладаєте договір оренди і хто приймає оплату.',
+        'ReBi helps you find an e-bike or electric moped in Lviv, compare prices and request a booking. The provider who listed the vehicle arranges handover. Before pickup, identify the rental counterparty and the person receiving payment.'),
+      section('Оголошення', 'Listing a vehicle',
+        'Публікуйте лише транспорт, який маєте право передати в оренду. Вкажіть його фактичний стан, характеристики, місце видачі, доступні тарифи й обмеження. Якщо транспорт тимчасово недоступний, перевірте відкриті заявки та зупиніть показ оголошення.',
+        'Only offer vehicles you are entitled to rent out. Describe the actual condition, specifications, pickup point, rates and restrictions. If the vehicle becomes unavailable, review pending bookings and pause the listing.'),
+      section('Заявка і підтвердження', 'Request and confirmation',
+        'Оберіть дати, час і додаткове спорядження. Перевірте підсумок та вимоги до водія перед надсиланням. Заявка очікує відповіді власника і може втратити чинність. Перевірте статус у кабінеті перед виїздом. Саме надсилання заявки не означає передачі транспорту або укладення окремого договору найму.',
+        'Select times and equipment. Review the total and rider requirements before submitting. A pending request can expire. Check its status before travelling. A request alone does not transfer possession or conclude a separate rental agreement.'),
+      section('Ціна та розрахунки', 'Price and payment',
+        'У розрахунку показано вартість оренди й обраних аксесуарів. Звірте її з підтвердженим бронюванням. До оплати погодьте з орендодавцем спосіб розрахунку, заставу за її наявності, умови повернення коштів та можливі доплати. Статус бронювання не є квитанцією про оплату.',
+        'The estimate covers rent and selected accessories. Compare it with the confirmed booking. Before paying, agree on payment method, any deposit, refunds and additional charges with the provider. Booking status is not proof of payment.'),
+      section('Оформлення й видача', 'Agreement and handover',
+        'Перед видачею погодьте строк, місце повернення та порядок дій у разі пошкодження. Оформіть договір у формі, яка застосовується до вашого транспорту та сторін. Перевірте гальма, освітлення, заряд і комплектність. Зафіксуйте наявні дефекти разом з власником.',
+        'Agree on duration, return location and damage procedures. Use the form of agreement applicable to the vehicle and parties. Check brakes, lights, battery and equipment. Record existing defects together.'),
+      section('Зміна планів і повернення', 'Changes and return',
+        'До видачі відкрийте активне або очікуване бронювання в кабінеті, щоб скасувати його. Після видачі домовтеся з власником про повернення. Перевірте нову суму й час закінчення перед продовженням. Під час повернення огляньте транспорт разом і перевірте завершення оренди в кабінеті.',
+        'Cancel a pending or confirmed booking in your account before handover. After pickup, arrange return with the provider. Check the new total and end time before extending. Inspect the vehicle together on return and check that the rental is marked complete.'),
+      section('Спірні ситуації', 'Resolving a problem',
+        'Збережіть номер бронювання, листування та фото стану транспорту. Питання про оплату, пошкодження чи повернення спершу обговоріть з іншою стороною. Якщо помилка виникла на сайті, опишіть її підтримці, додайте номер заявки й час події. Не надсилайте паролі або повні реквізити картки.',
+        'Keep the booking number, messages and condition photos. Discuss payment, damage or returns with the other party. For a site error, send support the booking number, incident time and a description. Never send passwords or full card details.'),
+    ],
+  },
+  privacy: {
+    title: t('Політика конфіденційності', 'Privacy policy'),
+    sections: [
+      section('Вхід і профіль', 'Sign-in and profile',
+        'Коли ви входите через Google, ReBi отримує ідентифікатор облікового запису, електронну адресу, а також ім’я й фото, якщо вони доступні. Ці дані допомагають розпізнати вас при наступному вході. У кабінеті можна вказати номер телефону, мову листів і налаштувати сповіщення.',
+        'When you sign in with Google, ReBi receives an account identifier, email address and, if available, your name and picture. These identify returning users. You can set your phone number, email language and notification preferences in your account.'),
+      section('Що бачать інші', 'What others see',
+        'Опис, фотографії, тарифи та точка видачі опублікованого транспорту доступні відвідувачам і пошуковим системам. Не додавайте до фото документи чи сторонні персональні дані. Для зустрічі оберіть адресу, яку готові показати публічно.',
+        'Published descriptions, photos, rates and pickup points are visible to visitors and search engines. Keep identity documents and other people’s personal information out of photos. Choose a pickup address suitable for public display.'),
+      section('Оренда та зв’язок', 'Bookings and communication',
+        'Для бронювання ReBi обробляє дані сторін, транспорт, час, місця видачі й повернення, суми, статуси та повідомлення. Після підтвердження сторони можуть бачити контактні дані для зустрічі. Адміністратор має доступ до профілів і бронювань для модерації та підтримки.',
+        'Bookings use participant and vehicle details, times, pickup and return locations, amounts, statuses and messages. Once confirmed, participants may see contact details to arrange pickup. Administrators can access profiles and bookings for moderation and support.'),
+      section('Підстави й цілі', 'Purposes and grounds',
+        'Проєкт передбачає обробку для виконання вашого запиту та договору, виконання вимог закону й захисту сервісу від зловживань у межах законного інтересу. Для дій, які потребують окремої згоди, її слід одержати до початку обробки. Сповіщення можна вимкнути в налаштуваннях.',
+        'This draft provides for processing to handle requests, perform agreements, meet legal duties and protect the service against abuse where a legitimate interest applies. Separate consent must be obtained before any processing that requires it. Notifications can be disabled in settings.'),
+      section('Технічні сервіси', 'Service providers',
+        'Google забезпечує вхід, Render розміщує застосунок, а Supabase обслуговує базу даних і сховище фото. Завантаження карт може передавати постачальнику карти IP-адресу й запитану ділянку. Для транспорту з підключеним трекером система може отримувати координати, час та рівень заряду.',
+        'Google handles sign-in, Render hosts the application and Supabase provides database and photo storage. Map requests may share your IP address and the area viewed with the map provider. For connected vehicles, the system may receive coordinates, time and battery level.'),
+      section('Дані у браузері', 'Browser storage',
+        'Файл cookie rebi_session підтримує вхід. Браузер зберігає вибір мови, поля чернетки та вибрані фото. Після роботи на спільному пристрої вийдіть з акаунта й очистьте дані сайту. При цьому можна втратити незавершені чернетки.',
+        'The rebi_session cookie keeps you signed in. The browser stores your language choice, draft fields and selected photos. Sign out and clear site data on a shared device. Clearing data may erase unsaved drafts.'),
+      section('Строки й закриття профілю', 'Retention and account closure',
+        'Профіль використовується, доки акаунт активний. Після завершення чи скасування відкритих оренд звичайний користувач може закрити профіль у налаштуваннях. ReBi прибирає контактні дані з профілю та знімає оголошення. Історія оренд залишається. Закриття профілю не гарантує стирання всіх копій фото, листування або резервних копій.',
+        'Profile data is used while the account is active. After closing open rentals, regular users can close the account in settings. ReBi removes profile contact details and retires listings. Rental history remains. Account closure does not guarantee erasure of all photos, messages or backups.'),
+      section('Ваші права', 'Your rights',
+        'Ви можете запитати про джерела, мету й одержувачів даних, отримати доступ, вимагати виправлення або видалення за наявності підстав, заперечити проти обробки чи відкликати згоду. Напишіть із пошти профілю та опишіть запит. Також можна звернутися до Уповноваженого Верховної Ради України з прав людини або до суду.',
+        'Ask about sources, purposes and recipients, request access, correction or deletion where applicable, object to processing or withdraw consent. Write from your account email and describe your request. You may also contact the Ukrainian Parliament Commissioner for Human Rights or a court.'),
+    ],
+  },
+  rules: {
+    title: t('Правила користування', 'Use of the service'),
+    sections: [
+      section('Перед поїздкою', 'Before riding',
+        'Перевірте вимоги до водія, стан гальм, коліс та освітлення. У разі несправності відмовтеся від поїздки та повідомте власника.',
+        'Check rider requirements, brakes, wheels and lights. Do not ride a faulty vehicle. Notify the provider.'),
+      section('Під час оренди', 'During the rental',
+        'Дотримуйтеся правил дорожнього руху й інструкцій виробника. Якщо транспорт пошкоджено, зупиніться в безпечному місці та зв’яжіться з власником.',
+        'Follow traffic rules and manufacturer instructions. If the vehicle is damaged, stop somewhere safe and contact the provider.'),
+      section('Повернення', 'Return',
+        'Передайте транспорт і спорядження в погодженому місці. Перевірте комплектність разом із власником і попросіть підтвердити повернення.',
+        'Return the vehicle and accessories at the agreed location. Check all items with the owner and ask them to confirm return.'),
+    ],
+  },
 }

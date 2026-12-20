@@ -47,7 +47,11 @@ test('повний сценарій оренди', { skip }, async (t) => {
 
   const call = async (method, url, { as, body = {}, form } = {}) => {
     const headers = {};
-    if (as) headers.cookie = as.cookie;
+    if (as) {
+      headers.cookie = as.cookie;
+      // Окремі клієнти за тестовим проксі. Ліміт запитів застосовується до кожного IP.
+      if (as.id) headers['X-Forwarded-For'] = '2001:db8:' + as.id.toString(16) + '::1';
+    }
     let payload;
     if (form) {
       headers['X-ReBi'] = 'upload';
@@ -211,6 +215,51 @@ test('повний сценарій оренди', { skip }, async (t) => {
     assert.strictEqual(r.body.photos.length, 2);
     assert.strictEqual(r.body.stationId, stationId);
     assert.ok(!('ownerEmail' in r.body) && !('email' in r.body));
+  });
+
+  await t.test('адміністратор публікує власний транспорт і проводить оренду без зміни ролі', async () => {
+    const post = (url, body = {}, as = admin) => call('POST', '/api/' + url, { as, body });
+    const get = url => call('GET', '/api/' + url, { as: admin });
+    const place = { name: 'Видача', address: 'Тестова 1-' + sfx, latitude: 49.84, longitude: 24.03 };
+    const station = await post('landlord/stations', place);
+    expectOk(station, 201);
+    const currentStationId = station.body.id;
+    assert.equal((await database.query('SELECT owner_id FROM rental_stations WHERE id=$1', [currentStationId])).rows[0].owner_id, admin.id);
+    const shared = await post('admin/stations', { ...place, address: 'Платформа 2-' + sfx });
+    expectOk(shared, 201);
+    assert.equal((await database.query('SELECT owner_id FROM rental_stations WHERE id=$1', [shared.body.id])).rows[0].owner_id, null);
+    const input = { type: 'ebike', brand: 'Test', model: 'Admin-' + sfx, currentStationId,
+      options: { powerWatts: 250, rangeKm: 50, maxSpeedKmh: 25, maxPayloadKg: 100, batteryType: 'removable' }, tariffs: { priceDay: 320 } };
+    assert.equal((await post('landlord/vehicles', input, tenant)).status, 403);
+    const created = await post('landlord/vehicles', input);
+    expectOk(created, 201);
+    const id = created.body.id;
+    const path = 'landlord/vehicles/' + id;
+    expectOk(await get(path));
+    assert.equal((await get('landlord/vehicles/' + vehicleId)).status, 404);
+    assert.equal((await call('GET', '/api/' + path, { as: landlord })).status, 404);
+    const form = new FormData();
+    form.append('photos', new Blob([PNG], { type: 'image/png' }), 'bike.png');
+    expectOk(await call('POST', '/api/' + path + '/photos', { as: admin, form }), 201);
+    const item = await call('GET', '/api/catalog/' + id);
+    expectOk(item);
+    assert.equal(item.body.photos.length, 1);
+    const start = Date.now() - 30000;
+    const request = { vehicleId: id, rentalType: 'daily', startAt: new Date(start).toISOString(),
+      endAt: new Date(start + 86400000).toISOString(), acceptsDriverRequirements: true };
+    assert.equal((await post('bookings', request)).status, 403);
+    const booked = await post('bookings', request, tenant);
+    expectOk(booked, 201);
+    assert.equal(booked.body.status, 'pending');
+    assert.equal(booked.body.amounts.total, 320);
+    const route = 'bookings/' + booked.body.id;
+    assert.equal((await post('landlord/' + route + '/confirm', {}, landlord)).status, 404);
+    assert.equal((await post('landlord/' + route + '/confirm')).body.status, 'active');
+    expectOk(await post('landlord/' + route + '/handover'));
+    assert.equal((await post(route + '/complete')).body.status, 'completed');
+    expectOk(await post(path + '/status', { status: 'retired' }));
+    assert.equal((await get('auth/me')).body.role, 'admin');
+    expectOk(await get('admin/users'));
   });
 
   const day = 86_400_000;
