@@ -124,9 +124,6 @@ function VehicleDetails() {
                 {model.minAge}
                 {t(' років.', ' years.')}
               </p>
-              {model.requiresLicense && (
-                <p>{t('Для цієї моделі потрібне посвідчення водія.', 'This model requires a driving license.')}</p>
-              )}
             </section>
             <section className="panel">
               <h2>{t('Схожі моделі', 'Similar vehicles')}</h2>
